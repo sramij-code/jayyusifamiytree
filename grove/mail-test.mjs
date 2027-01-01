@@ -2,15 +2,25 @@ import { db, call, login } from "./fixture.mjs";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 // Simulate network responses in private local tables. Never contact a provider.
-await db.exec(`create schema net;create schema vault;
+await db.exec(`create schema extensions;create schema vault;
 create table vault.decrypted_secrets(name text,decrypted_secret text);
 insert into vault.decrypted_secrets values ('grove_brevo_key','fake'),('grove_sender','sender@example.org');
-create table net.http_request_queue(id bigint generated always as identity,url text,body jsonb);
-create table net._http_response(id bigint,status_code int,content text,error_msg text,timed_out boolean);
-create function net.http_post(url text,headers jsonb,body jsonb,timeout_milliseconds int) returns bigint language sql as $$
-insert into net.http_request_queue(url,body) values($1,$3) returning id $$;
-create function net.http_get(url text,headers jsonb,params jsonb,timeout_milliseconds int) returns bigint language sql as $$
-insert into net.http_request_queue(url,body) values($1,$3) returning id $$;`);
+create table requests(id bigint generated always as identity,url text,body jsonb);
+create type extensions.http_method as enum('GET','POST');
+create type extensions.http_header as (field text,value text);
+create type extensions.http_request as (method extensions.http_method,uri text,headers extensions.http_header[],content_type text,content text);
+create function extensions.urlencode(text) returns text language sql as $$select $1$$;
+create function extensions.http(req extensions.http_request) returns table(status integer,content text) language plpgsql as $$
+begin
+ if (req.headers[1]).value is distinct from 'fake' then raise exception 'key missing';end if;
+ insert into public.requests(url,body) values(req.uri,req.content::jsonb);
+ if req.method='GET' then
+  return query select 200,'{"events":[{"messageId":"one","event":"delivered"}]}'::text;
+ elsif req.content::jsonb#>>'{to,0,email}'='new@example.org' then
+  return query select 400,'{}'::text;
+ else return query select 201,'{"messageId":"one"}'::text;
+ end if;
+end $$;`);
 await db.exec(readFileSync("brevo.sql", "utf8"));
 await login(1);
 const tree = await call("create", { name: "Private family name" });
@@ -22,7 +32,10 @@ const rpc = async (a, p = {}) =>
       { tree, email, ...p },
     ])
   ).rows[0].r;
-const worker = async () => db.exec("reset role;select grove.process_mail()");
+const worker = async () => {
+  await db.exec("reset role");
+  await db.exec("call grove.mail_tick()");
+};
 await call("invite", { tree, email, revision: 0 });
 assert.equal((await rpc("read")).shares[0].delivery, "Not sent");
 await assert.rejects(rpc("resend"), /Cannot queue/);
@@ -33,22 +46,18 @@ await login(1);
 await rpc("resend");
 await assert.rejects(rpc("resend"), /10 minutes/);
 await worker();
-const row = (await db.query("select * from net.http_request_queue")).rows[0];
+const row = (await db.query("select * from requests")).rows[0];
 assert.ok(row.body.textContent.includes("?grove=" + tree));
 assert.ok(!row.body.textContent.includes("Private family name"));
 assert.equal(row.body.to[0].email, email);
-await db.exec(`insert into net._http_response values(1,201,'{"messageId":"one"}',null,false); select grove.process_mail();
-update grove.outbox set checked=now()-interval '3 minutes';select grove.process_mail();
-insert into net._http_response values(2,200,'{"events":[{"messageId":"one","event":"delivered"}]}',null,false);select grove.process_mail();`);
+await db.exec("update grove.outbox set checked=now()-interval '3 minutes'");
+await worker();
 await login(1);
 assert.equal((await rpc("read")).shares[0].delivery, "Delivered");
 await call("invite", { tree, email: "e@example.org", revision: 1 });
 await call("revoke", { tree, email: "e@example.org", revision: 2 });
 await worker();
-assert.equal(
-  (await db.query("select * from net.http_request_queue")).rows.length,
-  2,
-);
+assert.equal((await db.query("select * from requests")).rows.length, 2);
 await login(2);
 await call("accept", { tree });
 assert.equal((await rpc("read")).shares.length, 0);
@@ -72,12 +81,9 @@ await family("invite", {
 });
 await worker();
 assert.match(
-  (await db.query("select body from net.http_request_queue where id=3")).rows[0]
-    .body.textContent,
+  (await db.query("select body from requests where id=3")).rows[0].body
+    .textContent,
   /contributor/,
-);
-await db.exec(
-  "insert into net._http_response values(3,400,'{}',null,false); select grove.process_mail()",
 );
 await login(1);
 assert.equal(
@@ -97,7 +103,7 @@ for (const name of ["AA", "BB"])
 await worker();
 const alerts = (
   await db.query(
-    "select body from net.http_request_queue where body->>'subject' like '%suggestions%'",
+    "select body from requests where body->>'subject' like '%suggestions%'",
   )
 ).rows;
 assert.equal(alerts.length, 1);

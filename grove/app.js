@@ -93,6 +93,7 @@ async function home(id) {
     tree = trees.find((t) => t.id === id);
     data = await api("read", { tree: id });
     render();
+    if (location.hash === "#suggestions") $("suggestions")?.focus();
     return;
   }
   if (location.search.includes("manage="))
@@ -105,7 +106,7 @@ async function home(id) {
   <div class="tree-grid">${mine
     .map(
       (t) => `<section class="tree-card"><h3 dir="auto">${esc(t.title)}</h3>
-  ${t.pending ? `<small>${t.pending} to review</small>` : ""}
+  ${t.pending ? button("open", "Review suggestions (" + t.pending + ")", t.id, "primary") : ""}
   <div class="cards">${button("open", "Open & manage", t.id, "primary")} ${button("access", "Contributors & viewers", t.id)}</div>
   <div>${button("rename_tree", "Rename", t.id)} ${full ? "<button disabled>Duplicate</button>" : button("duplicate_tree", "Duplicate", t.id)} ${button("delete_tree", "Delete", t.id, "danger")}</div></section>`,
     )
@@ -218,8 +219,8 @@ function suggestions() {
    }</div>`;
   }
   const history = items.filter((x) => x.status !== "Pending");
-  return `<section class="review"><div class="cards"><h3>${owner ? "Review suggestions" : "My suggestions"} (${pending.length})</h3>${button("open", "Refresh", tree.id)}</div>
- <p>${owner ? "Approval updates the tree for everyone. Refresh to check for new suggestions." : "Select a person in the interactive tree and choose Suggest change. You can have up to 10 pending suggestions. The owner reviews each suggestion before it appears."}</p>
+  return `<section class="review" id="suggestions" tabindex="-1"><div class="cards"><h3>${owner ? "Review suggestions" : "My suggestions"} (${pending.length})</h3>${button("open", "Refresh", tree.id)}</div>
+ <p>${owner ? "Approval updates the tree for everyone. Refresh to check for new suggestions." : "Select a person in the interactive tree and choose Suggest change. You can have up to 10 pending suggestions. Pending changes appear here until approved. Only approved changes appear on the tree."}</p>
  ${pending.map(card).join("")}
  ${history.length ? `<details><summary>Recent decisions</summary>${history.map(card).join("")}</details>` : ""}</section>`;
 }
@@ -290,7 +291,7 @@ function render() {
     <p>${owner ? "Owner · You control access" : data.contributor ? "Contributor · Owner approval required" : "Shared with you · View only"}</p>
     ${button("chart", "Open interactive tree", tree.id, "primary")}
     <p id="notice" role="status"></p>
-    ${owner ? sharing(shares) : ""}${owner || data.contributor ? suggestions() : ""}${owner ? historyPanel() : ""}`;
+    ${owner || data.contributor ? suggestions() : ""}${owner ? sharing(shares) : ""}${owner ? historyPanel() : ""}`;
     return;
   }
   const person = people.find((x) => x.id === selected) || people[0];
@@ -342,6 +343,7 @@ async function run(a, v, p = {}) {
       const latest = await api("read", { tree: tree.id });
       if (!latest.owner) return await home();
       data.shares = latest.shares;
+      updateReview(latest);
       data.mailEnabled = latest.mailEnabled;
       $("members").innerHTML = roster(latest.shares);
       $("access-message").textContent = "Access list refreshed.";
@@ -524,8 +526,40 @@ document.onsubmit = (e) => {
   e.preventDefault();
   run(e.target.dataset.act, "", Object.fromEntries(new FormData(e.target)));
 };
+function updateReview(latest) {
+  const panel = $("suggestions");
+  if (!panel || !latest.owner) return;
+  if (data.revision !== latest.revision) {
+    $("notice").textContent =
+      "The tree changed. Refresh suggestions before reviewing.";
+    return;
+  }
+  if (JSON.stringify(data.suggestions) === JSON.stringify(latest.suggestions))
+    return;
+  const expanded = panel.querySelector("details")?.open;
+  data.suggestions = latest.suggestions;
+  data.document = latest.document;
+  panel.outerHTML = suggestions();
+  const history = $("suggestions").querySelector("details");
+  if (history && expanded) history.open = true;
+}
+async function refreshReview() {
+  if (document.hidden || !user || !tree || !data || busy || !$("suggestions"))
+    return;
+  if (!data.owner) return run("open", tree.id);
+  // Keep unfinished invites intact when returning to the owner dashboard.
+  const current = data;
+  try {
+    const latest = await api("read", { tree: tree.id });
+    if (current === data && !busy) updateReview(latest);
+  } catch {
+    if (current === data && !busy)
+      $("notice").textContent = "Unable to refresh suggestions. Try Refresh.";
+  }
+}
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden && user && tree && data && !data.owner && !busy)
+  if (data?.owner) refreshReview();
+  else if (!document.hidden && user && tree && data && !busy)
     run("open", tree.id);
 });
 if (db) {

@@ -34,6 +34,29 @@ if (tid) {
     db.rpc("grove_chart", { tree_id_arg: tid, ...payload });
   const family = (action, payload = {}) =>
     db.rpc("grove_family", { action, payload: { ...payload, tree: tid } });
+  const review = document.createElement("a");
+  review.id = "review-link";
+  review.setAttribute("aria-live", "polite");
+  let reviewVersion = 0;
+  function showCount(count) {
+    const label = window.groveCloud.owner
+      ? "Review suggestions"
+      : "My suggestions";
+    review.textContent = label + (count == null ? "" : " (" + count + ")");
+    review.classList.toggle("waiting", count > 0);
+  }
+  async function refreshCount() {
+    if (stopped || document.hidden || !review.isConnected) return;
+    const version = ++reviewVersion;
+    // This endpoint filters suggestions to the requesting contributor.
+    const { data, error } = await family("read");
+    if (stopped || version !== reviewVersion) return;
+    showCount(
+      error
+        ? null
+        : data.suggestions.filter((x) => x.status === "Pending").length,
+    );
+  }
   async function flush() {
     if (saving || !pending || stopped) return;
     saving = true;
@@ -129,6 +152,7 @@ if (tid) {
             ? error.message
             : "Unable to send. Check your connection.",
         );
+      refreshCount();
     },
     save(doc) {
       if (this.owner && !stopped) {
@@ -174,6 +198,19 @@ if (tid) {
               ? "Select a person to suggest changes"
               : "View only",
         );
+        if (data.owner || data.contributor) {
+          review.href = back.href + "#suggestions";
+          back.after(review);
+          showCount(null);
+          refreshCount();
+          document.addEventListener("visibilitychange", refreshCount);
+          setInterval(refreshCount, 30000);
+          const bar = document.getElementById("propose-bar");
+          new ResizeObserver(() => {
+            document.getElementById("app").style.paddingTop =
+              bar.offsetHeight + "px";
+          }).observe(bar);
+        }
         ready(data.document, data.owner);
         if (!data.owner) {
           const refresh = async () => {

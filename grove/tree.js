@@ -233,13 +233,16 @@ function enableSuggestions() {
         await cloud.suggest({ ...payload, target });
         dialog.close();
         hideNodePanel();
-        byId("sync").textContent = "Sent for owner review";
+        byId("sync").textContent =
+          "Sent for owner review · See My suggestions. The tree changes after approval.";
       } catch (error) {
         dialog.querySelector("[role=alert]").textContent = error.message;
         cancel.disabled = send.disabled = false;
         dialog.oncancel = null;
       }
     };
+    if (byId("sync").textContent.startsWith("Sent for owner review"))
+      byId("sync").textContent = "Select a person to suggest changes";
     dialog.showModal();
   };
 }

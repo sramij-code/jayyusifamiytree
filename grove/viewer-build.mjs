@@ -53,6 +53,17 @@ html += `
 <style>
 .also-here:not([hidden]),#existing:not([hidden]) {display:block;background:#e6eee4;color:#154e41;border-radius:8px;padding:5px 9px;font:14px system-ui}
 #existing:not([hidden]) {background:#fff2d5;color:#714715}
+#review-link {color:inherit;border:1px solid currentColor;border-radius:18px;padding:7px 11px;font:600 13px/1.3 system-ui;text-decoration:none}
+#review-link.waiting {background:#ffe5a4;color:#503809;border-color:#d6b362}
+#review-link:hover {text-decoration:underline}
+#propose-bar #library {font:600 13px/1.3 system-ui}
+#propose-bar #sync {overflow-wrap:anywhere;min-width:0}
+@media(max-width:600px) {
+  #propose-bar:has(#review-link:not([hidden])) {padding-inline:8px;gap:4px}
+  #propose-bar #library,#review-link {font-size:12px}
+  #review-link {padding-inline:7px}
+  #propose-bar:has(#review-link:not([hidden])) #sync {order:5;flex-basis:100%}
+}
 #suggest {background:#154e41;color:white}
 #suggestion {margin:auto;padding:22px;border:0;border-radius:18px;width:min(94vw,410px);color:#193c35;background:#fffefa;font:16px/1.5 system-ui;overflow-wrap:anywhere}
 #suggestion::backdrop {background:#102c2870}

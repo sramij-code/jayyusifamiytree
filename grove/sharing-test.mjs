@@ -138,6 +138,7 @@ try {
   await b.getByText("Open interactive tree").click();
   await b.locator(".node-group").nth(1).waitFor();
   assert.equal(await b.locator("#btn-add-relative").isVisible(), false);
+  assert.equal(await b.locator("#review-link").isVisible(), false);
   await a.getByText("Revoke", { exact: true }).click();
   await a.getByText("Revoke", { exact: true }).waitFor({ state: "detached" });
   await b.reload();
@@ -186,11 +187,29 @@ try {
   await b.locator(".node-group").filter({ hasText: "Corrected" }).waitFor();
   await b.locator(".node-group").filter({ hasText: "Corrected" }).click();
   await b.locator("#suggest").click();
-  await b.locator("#suggestion select[name=kind]").selectOption("daughter");
-  await b.locator("#suggestion input[name=name]").fill("ليلى");
+  await b.locator("#suggestion select[name=kind]").selectOption("wife");
+  await b.locator("#suggestion input[name=name]").fill("Heba");
   await b.getByText("Send for review").click();
   await b.getByText("Sent for owner review").waitFor();
-  await a.getByText("Refresh", { exact: true }).click();
+  await b.getByRole("link", { name: "My suggestions (1)" }).waitFor();
+  await b.reload();
+  await b.getByRole("link", { name: "My suggestions (1)" }).click();
+  await b
+    .locator(".review .change")
+    .filter({ hasText: "Add Heba as wife of Corrected" })
+    .waitFor();
+  assert.equal(await b.getByText("Approve", { exact: true }).count(), 0);
+  await a.getByText("Refresh access").click();
+  await a.getByText("Review suggestions (1)").waitFor();
+  await a.getByText("Open interactive tree").click();
+  await a.getByRole("link", { name: "Review suggestions (1)" }).click();
+  await a
+    .locator(".review .change")
+    .filter({ hasText: "Add Heba as wife of Corrected" })
+    .waitFor();
+  await b.getByText("Open interactive tree").click();
+  await b.locator(".node-group").nth(1).waitFor();
+  assert.equal(await b.locator(".node-group").count(), 2);
   await a.getByText("Decline", { exact: true }).click();
   await a.getByText("Suggestion declined.").waitFor();
   await b.reload();
@@ -255,12 +274,56 @@ async function checkCollaboration(owner, b) {
     await page.locator(".node-group").first().click();
     await page.locator("#suggest").click();
     await page.locator("#suggestion select[name=kind]").selectOption(kind);
+    if (kind === "daughter")
+      await page
+        .locator("#suggestion select[name=pair]")
+        .selectOption({ label: "Heba" });
     await page.locator("#suggestion input[name=name]").fill(name);
   }
   async function submit(page) {
     await page.getByText("Send for review").click();
+    await page.locator("#suggestion").waitFor({ state: "detached" });
     await page.getByText("Sent for owner review").waitFor();
   }
+  // A pending spouse is private to its author and the owner.
+  await propose(b, "wife", "Heba");
+  await submit(b);
+  await b.getByRole("link", { name: "My suggestions (1)" }).click();
+  await b.getByText("Withdraw", { exact: true }).click();
+  await b.getByText("Suggestion withdrawn.").waitFor();
+  await b.getByText("Open interactive tree").click();
+  await b.getByRole("link", { name: "My suggestions (0)" }).waitFor();
+  await propose(b, "wife", "Heba");
+  await submit(b);
+  await c.reload();
+  await c.getByRole("link", { name: "My suggestions (0)" }).click();
+  await c.getByText("My suggestions (0)").waitFor();
+  assert.equal(await c.getByText(/Heba/).count(), 0);
+  await owner.getByText("← All trees").click();
+  await owner.getByRole("button", { name: "Review suggestions (1)" }).click();
+  const wife = owner
+    .locator(".review .change")
+    .filter({ hasText: "Add Heba as wife of Corrected" });
+  await wife.getByText("Approve", { exact: true }).click();
+  await owner.getByText("Approved and added to the tree.").waitFor();
+  await b.reload();
+  await c.getByText("Open interactive tree").click();
+  await owner.getByText("Open interactive tree").click();
+  for (const p of [owner, b, c]) {
+    await p.locator(".node-group").filter({ hasText: "Heba" }).waitFor();
+    assert.equal(await p.locator(".node-group").count(), 3);
+    assert.ok(
+      await p
+        .locator("#review-link")
+        .evaluate((el) => el.getBoundingClientRect().right <= innerWidth),
+    );
+  }
+  await owner.getByRole("link", { name: "Review suggestions (0)" }).click();
+  await owner.getByText("Recent decisions").click();
+  await wife.getByText(/Approved/).waitFor();
+  console.log(
+    "Spouse proposal withdrawal, privacy, approval and publication to three accounts passed",
+  );
   await Promise.all([
     propose(b, "rename", "Name B"),
     propose(c, "rename", "Name C"),
@@ -312,7 +375,7 @@ async function checkCollaboration(owner, b) {
   assert.equal(await owner.getByText("Approve", { exact: true }).count(), 0);
   await b.getByText("Open interactive tree").click();
   await b.locator(".node-group").nth(1).waitFor();
-  assert.equal(await b.locator(".node-group").count(), 2);
+  assert.equal(await b.locator(".node-group").count(), 3);
   console.log(
     "Two simultaneous contributors, presence, conflicts, duplicates, activity and restore passed",
   );

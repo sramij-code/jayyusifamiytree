@@ -37,8 +37,8 @@ html = html.replace(
 );
 html += `
 <div id="propose-bar" style="direction:ltr;justify-content:space-between">
-<a href="./index.html" style="color:inherit">← Grove</a>
-<span>Preview · Reload clears edits</span>
+<a id="library" href="./index.html" style="color:inherit">← Grove</a>
+<span id="sync" role="status">Preview · Reload clears edits</span><button class="pb-btn" id="retry" hidden>Retry save</button>
 <button class="pb-btn" id="undo" disabled>Undo</button>
 </div>
 <dialog id="start" dir="ltr" style="margin:auto;padding:24px;border:0;border-radius:16px;max-width:94vw">
@@ -46,5 +46,5 @@ html += `
 <br><button style="padding:10px">Start tree</button> <a href="./index.html">Cancel</a></form>
 </dialog>
 ${scripts.map((s) => '<script src="' + s + '.js"></script>').join("\n")}
-<script src="tree.js"></script></body></html>`;
+<script src="cloud.js"></script><script src="tree.js"></script></body></html>`;
 writeFileSync("dist/tree.html", html);

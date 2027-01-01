@@ -19,10 +19,10 @@ if (
 mkdirSync("dist", { recursive: true });
 for (const file of ["index.html", "style.css"]) cpSync(file, "dist/" + file);
 await build({
-  entryPoints: ["app.js"],
+  entryPoints: ["app.js","cloud.js"],
   bundle: true,
   minify: true,
-  outfile: "dist/app.js",
+  outdir: "dist",
   define: {
     GROVE_URL: JSON.stringify(live ? endpoint : ""),
     GROVE_KEY: JSON.stringify(live ? publishable : ""),

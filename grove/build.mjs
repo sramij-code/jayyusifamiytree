@@ -1,5 +1,6 @@
 import { build } from "esbuild";
-import { mkdirSync, cpSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { mkdirSync, cpSync, writeFileSync, readFileSync } from "node:fs";
 import { url, key } from "./config.js";
 const live = process.argv.includes("--production");
 const endpoint = (process.env.GROVE_SUPABASE_URL ?? url)
@@ -17,7 +18,7 @@ if (
   );
 }
 mkdirSync("dist", { recursive: true });
-for (const file of ["index.html", "style.css"]) cpSync(file, "dist/" + file);
+cpSync("style.css", "dist/style.css");
 await build({
   entryPoints: ["app.js", "cloud.js"],
   bundle: true,
@@ -28,6 +29,17 @@ await build({
     GROVE_KEY: JSON.stringify(live ? publishable : ""),
   },
 });
+const html = readFileSync("index.html", "utf8").replace(
+  /"(app\.js|style\.css)"/g,
+  (_, file) => {
+    const version = createHash("sha256")
+      .update(readFileSync("dist/" + file))
+      .digest("hex")
+      .slice(0, 12);
+    return `"${file}?v=${version}"`;
+  },
+);
+writeFileSync("dist/index.html", html);
 await import("./viewer-build.mjs");
 writeFileSync(
   "dist/_headers",

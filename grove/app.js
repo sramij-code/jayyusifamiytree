@@ -7,74 +7,14 @@ const button = (action, title, value = "", cls = "") =>
   `<button dir="auto" class="${cls}" data-act="${action}" value="${esc(value)}">${esc(title)}</button>`;
 const form = (act, label, submit, type = "text", value = "") =>
   `<form data-act="${act}"><label>${label}<input dir="auto" type="${type}" name="${type === "email" ? "email" : "name"}" value="${esc(value)}" maxlength="${type === "email" ? 254 : 100}" required></label><button dir="auto" class="primary">${submit}</button></form>`;
-let demo = false,
-  user,
+let user,
   trees = [],
   tree,
   data,
   selected,
   busy = false,
   epoch = 0;
-const samples = new Map();
-function sample(action, p) {
-  let d = samples.get(p.tree);
-  if (action === "delete_tree") {
-    samples.delete(p.tree);
-    return p.tree;
-  }
-  if (action === "rename_tree") {
-    d.title = p.name;
-    return p.tree;
-  }
-  if (action === "duplicate_tree") {
-    const id = sample("create", p);
-    samples.set(id, { ...structuredClone(d), title: p.name, shares: [] });
-    return id;
-  }
-  if (action === "create") {
-    if (samples.size >= 3) throw Error("Free tree limit reached");
-    const id = crypto.randomUUID();
-    samples.set(id, {
-      title: p.name,
-      owner: true,
-      people: [],
-      links: [],
-      shares: [],
-    });
-    return id;
-  }
-  if (action === "list")
-    return [...samples].map(([id, x]) => ({
-      id,
-      title: x.title,
-      role: "owner",
-    }));
-  if (action === "read") return d;
-  if (action === "add" && d.people.length >= 1000)
-    throw Error("Free people limit reached");
-  if (action === "add")
-    d.people.push({ name: p.name, id: crypto.randomUUID() });
-  if (action === "remove") {
-    d.people = d.people.filter((x) => x.id !== p.person);
-    d.links = d.links.filter((l) => !l.includes(p.person));
-  }
-  if (action === "rename")
-    d.people.find((x) => x.id === p.person).name = p.name;
-  if (action === "link") {
-    if (d.links.filter((l) => l[1] === p.other).length >= 6)
-      throw Error("Parent limit reached");
-    const seen = new Set([p.other]);
-    for (const id of seen)
-      for (const [a, b] of d.links) if (a === id) seen.add(b);
-    if (seen.has(p.person)) throw Error("This would create an ancestry loop");
-    d.links.push([p.person, p.other]);
-  }
-  if (action === "unlink")
-    d.links = d.links.filter(([a, b]) => a !== p.person || b !== p.other);
-  return p.tree;
-}
 async function api(action, payload = {}) {
-  if (demo) return sample(action, payload);
   const stamp = epoch;
   const r = await db.rpc(
     ["delete_tree", "rename_tree", "duplicate_tree"].includes(action)
@@ -95,12 +35,10 @@ function landing() {
   epoch++;
   user = tree = data = selected = null;
   trees = [];
-  demo = false;
-  samples.clear();
   $("session").innerHTML = "";
   $("account").textContent = "";
   main.innerHTML = `<section class="hero"><article><small>FAMILY TREES</small><h1>A place for every generation.</h1><p>Build a connected family tree. Search in Arabic or English, zoom in and explore each branch.</p>
- ${db ? button("login", "Continue with Google", "", "primary") + "<p>Sign in to save your interactive trees and invite family.</p>" : ""}<p>Interactive preview · Changes disappear on exit or reload.</p> ${button("build", db ? "Try without saving" : "Build a free tree", "", "primary")} ${button("explore", "Explore a sample tree")} <p>${button("demo", "Simple list demo")}</p></article>
+ ${db ? button("login", "Continue with Google", "", "primary") + "<p>Sign in to save your interactive trees and invite family.</p>" : ""}<p>Interactive preview · Changes disappear on exit or reload.</p> ${button("build", db ? "Try without saving" : "Build a free tree", "", "primary")} ${button("explore", "Explore a sample tree")}</article>
  <div class="illustration" role="img" aria-label="Sample family tree. Yousef and Layla have three children, Omar, Sami and Maryam. Omar’s children are Khaled and Sara. Sami’s son is Adam. Khaled’s daughter is Nour.">
    <div class="branches">
      <svg aria-hidden="true" viewBox="0 0 400 400" preserveAspectRatio="none">
@@ -122,10 +60,8 @@ function landing() {
 async function home(id) {
   tree = data = null;
   main.innerHTML = "<p>Loading…</p>";
-  $("account").textContent = demo
-    ? "Sample · Changes disappear on exit or reload"
-    : user.email + " · Free";
-  $("session").innerHTML = button("exit", demo ? "Exit preview" : "Sign out");
+  $("account").textContent = user.email + " · Free";
+  $("session").innerHTML = button("exit", "Sign out");
   trees = await api("list");
   if (id && trees.some((t) => t.id === id)) {
     tree = trees.find((t) => t.id === id);
@@ -221,7 +157,7 @@ async function manage(action, id) {
 }
 function render() {
   const { owner, people, links, shares } = data;
-  if (!demo && !people.length) {
+  if (!people.length) {
     main.innerHTML =
       button("home", "← All trees") +
       '<h1 dir="auto">' +
@@ -274,7 +210,7 @@ function render() {
  <div id="list">${people.map((x) => button("select", x.name, x.id, x.id === selected ? "active" : "")).join("")}</div></aside>
  <section class="chart">${person ? row(true) + '<h2 dir="auto">' + esc(person.name) + "</h2>" + row(false) : "<h2>Start with yourself</h2><p>Add a person, then add a relative and link them.</p>"}</section></div>
  ${owner && person ? `<details><summary>Edit selected person</summary>${form("rename", "Name", "Save", "text", person.name)}${button("remove", "Remove person")}</details>` : ""}
- ${owner && !demo ? `<details><summary>Share with family (${shares.length})</summary><p>Invite a viewer by their Google email. Send them this site address yourself. They have seven days to sign in and accept. Viewers can see everyone in this tree.</p>${form("invite", "Google email", "Invite", "email")}${shares.map((x) => "<p>" + esc(x.email) + " · " + x.status + " " + button("revoke", "Revoke", x.email) + "</p>").join("")}</details>` : ""}`;
+ ${owner ? `<details><summary>Share with family (${shares.length})</summary><p>Invite a viewer by their Google email. Send them this site address yourself. They have seven days to sign in and accept. Viewers can see everyone in this tree.</p>${form("invite", "Google email", "Invite", "email")}${shares.map((x) => "<p>" + esc(x.email) + " · " + x.status + " " + button("revoke", "Revoke", x.email) + "</p>").join("")}</details>` : ""}`;
   if ($("search"))
     $("search").oninput = (e) => {
       for (const item of $("list").children)
@@ -306,31 +242,12 @@ async function run(a, v, p = {}) {
       return;
     }
     if (a === "exit") {
-      if (!demo) {
-        const { error } = await db.auth.signOut({ scope: "local" });
-        if (error) throw error;
-      }
+      const { error } = await db.auth.signOut({ scope: "local" });
+      if (error) throw error;
       return landing();
     }
     if (a === "build" || a === "explore")
       return location.assign(a === "build" ? "tree.html?new" : "tree.html");
-    if (a === "demo") {
-      demo = true;
-      const id = sample("create", { name: "The Olive Family" });
-      Object.assign(samples.get(id), {
-        people: ["Nour", "ليلى", "Samir", "Adam", "Maya"].map((name, i) => ({
-          id: String(i),
-          name,
-        })),
-        links: [
-          ["1", "0"],
-          ["2", "0"],
-          ["0", "3"],
-          ["0", "4"],
-        ],
-      });
-      return await home(id);
-    }
     if (["delete_tree", "rename_tree", "duplicate_tree"].includes(a))
       return await manage(a, v);
     if (a === "home" || a === "open") return await home(v);
@@ -361,7 +278,7 @@ async function run(a, v, p = {}) {
       a = a === "parent" ? "link" : "unlink";
     }
     const id = await api(a, args);
-    if (!demo && a === "create")
+    if (a === "create")
       return location.assign("tree.html?tree=" + encodeURIComponent(id));
     await home(id);
   } catch (e) {

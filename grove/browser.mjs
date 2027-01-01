@@ -55,45 +55,13 @@ try {
     await click("Undo");
     await nodes.nth(1).waitFor({ state: "detached" });
     await page.locator("#propose-bar a").click();
-    await click("Simple list demo");
-    await page.locator(".person").first().click();
-    await page.getByLabel("Person’s name").fill("اختبار");
-    await click("Add");
-    await page.locator("#search").fill("اختبار");
-    await click("اختبار");
-    assert.equal(await page.locator("h2").textContent(), "اختبار");
-    await page.locator('[data-act="parent"] select').selectOption("0");
-    await click("Link parent");
-    assert.equal(await page.locator(".person").first().textContent(), "Nour");
-    assert.equal(
+    await page.locator(".branches").waitFor();
+    assert.equal(await page.locator('[data-act="demo"]').count(), 0);
+    assert.ok(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
-      true,
     );
-    await click("← All trees");
-    await page.getByLabel("New tree name").fill("Test");
-    await click("Create tree");
-    await page.getByText("Start with yourself").waitFor();
-    await click("← All trees");
-    await click("Duplicate");
-    const field = page.locator("dialog input");
-    await field.fill("Private copy");
-    await click("Duplicate tree");
-    await page.getByText(/3 of 3 trees used/).waitFor();
-    assert.ok(await page.getByRole("button", { name: "Duplicate" }).first().isDisabled());
-    const copy = page.locator(".tree-card").last();
-    await copy.getByText("Rename").click();
-    await field.fill("Renamed");
-    await click("Rename tree");
-    await copy.getByText("Renamed").waitFor();
-    await copy.getByText("Delete").click();
-    await field.fill("Wrong");
-    assert.ok(await page.getByRole("button", { name: "Delete tree" }).isDisabled());
-    await field.fill("Renamed");
-    await click("Delete tree");
-    await page.getByText(/2 of 3 trees used/).waitFor();
-    await click("Exit preview");
     assert.deepEqual(errors, []);
     console.log(width, "passed");
   }

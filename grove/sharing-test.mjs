@@ -40,15 +40,22 @@ async function account(i) {
     const p = req.postDataJSON();
     try {
       await login(i);
-      const result = p.action
-        ? await call(p.action, p.payload)
-        : (
-            await db.query("select public.grove_chart($1,$2,$3) as data", [
-              p.tree_id_arg,
-              p.expected ?? null,
-              p.doc ?? null,
+      const result = u.pathname.endsWith("/grove_manage")
+        ? (
+            await db.query("select public.grove_manage($1,$2) as data", [
+              p.action,
+              JSON.stringify(p.payload),
             ])
-          ).rows[0].data;
+          ).rows[0].data
+        : p.action
+          ? await call(p.action, p.payload)
+          : (
+              await db.query("select public.grove_chart($1,$2,$3) as data", [
+                p.tree_id_arg,
+                p.expected ?? null,
+                p.doc ?? null,
+              ])
+            ).rows[0].data;
       return route.fulfill({ json: result });
     } catch (e) {
       return route.fulfill({
@@ -88,8 +95,41 @@ try {
   await a.getByText("Revoke").waitFor({ state: "detached" });
   await b.reload();
   await b.getByText(/Unable to open tree/).waitFor();
+  await checkLibrary(a);
   console.log("Owner save, reload, invite, viewer read and revocation passed");
 } finally {
   await browser.close();
   await db.close();
+}
+
+async function checkLibrary(page) {
+  const click = (name) =>
+    page.getByRole("button", { name, exact: true }).first().click();
+  await click("← All trees");
+  await click("Duplicate");
+  await click("Duplicate tree");
+  await page.getByText(/2 of 3 trees used/).waitFor();
+  await click("Duplicate");
+  const field = page.locator("dialog input");
+  await field.fill("Private copy");
+  await click("Duplicate tree");
+  await page.getByText(/3 of 3 trees used/).waitFor();
+  assert.ok(
+    await page.getByRole("button", { name: "Duplicate" }).first().isDisabled(),
+  );
+  const copy = page
+    .locator(".tree-card")
+    .filter({ hasText: /Private copy|Renamed/ });
+  await copy.getByText("Rename").click();
+  await field.fill("Renamed");
+  await click("Rename tree");
+  await copy.getByText("Renamed").waitFor();
+  await copy.getByText("Delete").click();
+  await field.fill("Wrong");
+  assert.ok(
+    await page.getByRole("button", { name: "Delete tree" }).isDisabled(),
+  );
+  await field.fill("Renamed");
+  await click("Delete tree");
+  await page.getByText(/2 of 3 trees used/).waitFor();
 }

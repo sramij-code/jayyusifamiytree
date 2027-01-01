@@ -28,7 +28,7 @@ Grove is the working name for a service where people can build private family tr
 | --- | --- |
 | [Original Jayyusi site](https://sramij-code.github.io/jayyusifamiytree/) | The existing public tree, proposals and edit log remain in place. The family records have not been migrated into Grove. |
 | [Public Grove preview](https://sramij-code.github.io/jayyusifamiytree/preview/) | GitHub Pages serves the production build from `preview/`. Guest sessions are temporary. |
-| [Grove source](grove/) | The local build includes the interactive chart, a separate list editor, Google sign-in code and sharing controls. Building locally does not update `preview/`. |
+| [Grove source](grove/) | The local build includes the interactive chart, a list editor for previously saved list trees only, Google sign-in code and sharing controls. Building locally does not update `preview/`. |
 | [Supabase dashboard](https://supabase.com/dashboard/project/swwukbafkibgazlzshkr) | Grove uses the existing `jioussyfamilytree` project. RouteMate was left untouched. |
 
 ## What we built

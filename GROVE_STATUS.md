@@ -1,8 +1,22 @@
 # Grove project summary
 
-Updated December 31, 2026
+**The [interactive preview](https://sramij-code.github.io/jayyusifamiytree/preview/) is live. Google sign-in is still disabled.** Guests can explore and edit a temporary tree. Reloading clears guest edits. Real accounts cannot save or share until OAuth setup is complete.
 
-**The database is live. The public Grove site is still a temporary demo.** Google sign-in is disabled, and edits made in the interactive chart disappear on reload. Use fictional data until the signed-in chart can save and reopen a tree.
+## Five launch steps
+
+| Step | Current state |
+| --- | --- |
+| Enable Google sign-in | Google Cloud project `grove-family-trees` created. Google requires a user-visible support email before branding can be completed. Supabase confirmed the exact preview URL was added to the redirect list. |
+| Connect the interactive editor | Deployed. New signed-in trees open directly in the chart. Existing populated list trees keep their list editor. |
+| Save and reopen | Deployed. Owner edits and undo actions autosave. Revision checks reject stale saves. The chart preserves partnerships, children and generations. |
+| Verify sharing | Passed with two simulated accounts and local Postgres. A live test with two authorized Google accounts is still pending. |
+| Deploy | GitHub Pages built commit `71e1e88` under `preview/`. Mobile and desktop checks passed on the live preview. |
+
+## Finish Google setup
+
+1. Confirm the public support email. Complete [Google branding](https://console.cloud.google.com/auth/overview?project=grove-family-trees) and configure the external audience.
+2. Create a web client with callback `https://swwukbafkibgazlzshkr.supabase.co/auth/v1/callback`. Enter the client ID and secret directly in [Supabase providers](https://supabase.com/dashboard/project/swwukbafkibgazlzshkr/auth/providers) and enable Google. Keep the secret outside Git.
+3. Use fictional names and two authorized Google accounts. Verify saving across sessions, viewer access, blocked edits and revocation. Check Google audience availability before opening registration.
 
 Grove is the working name for a service where people can build private family trees, invite relatives and use the familiar Jayyusi chart. The initial plan is free membership without billing. No paid infrastructure was added.
 
@@ -11,14 +25,14 @@ Grove is the working name for a service where people can build private family tr
 | Location | Current behavior |
 | --- | --- |
 | [Original Jayyusi site](https://sramij-code.github.io/jayyusifamiytree/) | The existing public tree, proposals and edit log remain in place. The family records have not been migrated into Grove. |
-| [Public Grove preview](https://sramij-code.github.io/jayyusifamiytree/preview/) | GitHub Pages serves the older list-based sample from `preview/`. No login or permanent storage. |
+| [Public Grove preview](https://sramij-code.github.io/jayyusifamiytree/preview/) | GitHub Pages serves the production build from `preview/`. Guest sessions are temporary. |
 | [Grove source](grove/) | The local build includes the interactive chart, a separate list editor, Google sign-in code and sharing controls. Building locally does not update `preview/`. |
 | [Supabase dashboard](https://supabase.com/dashboard/project/swwukbafkibgazlzshkr) | Grove uses the existing `jioussyfamilytree` project. RouteMate was left untouched. |
 
 ## What we built
 
 - **Interactive preview.** Both starting a tree and exploring a sample use the original chart engine. It supports Arabic and English search, zoom, pan, branch expansion, adding relatives, renaming, deletion and undo.
-- **Account workflow.** The app has Google sign-in through Supabase with PKCE, session restoration and sign-out. The signed-in list editor calls the database API. Owners can create trees and invite read-only viewers by Google email. Owners share the site link manually. Invitations expire after seven days, and owners can revoke access.
+- **Account workflow.** The app has Google sign-in through Supabase with PKCE, session restoration and sign-out. The library manages access and the interactive chart saves through the database API. Owners can create trees and invite read-only viewers by Google email. Owners share the site link manually. Invitations expire after seven days, and owners can revoke access.
 - **Pilot limits.** The database allows three owned trees per account, 1,000 people per tree and 25 invitation records per tree. These are Grove product choices. Expired invitations count until revoked.
 - **Deployment.** The default build creates a temporary demo. The production build uses the approved shared project and its public browser key. No Google client secret belongs in the repository.
 
@@ -30,21 +44,10 @@ The [initial migration](grove/schema.sql) was applied successfully. **Do not rer
 
 The original site's anonymous read and insert policies on `proposals` and `ops_log` remain unchanged. Review what those tables expose before launch. Keep Grove records out of those tables and out of the public family data files.
 
-## Verification
+## Deployment and checks
 
-- **Live checks on December 31.** Both public pages returned HTTP 200. The deployed preview script matched the older `preview/app.js`. An anonymous Grove list request returned HTTP 401. Requests for zero rows from both legacy endpoints returned HTTP 200. Supabase Auth reported Google disabled.
-- **Last local test run.** All 1,070 original tests passed. Grove's database tests, simulated Google login and logout, mobile and desktop browser tests, and both builds passed.
-- **Still unverified.** Real Google login, hosted access between two accounts, concurrent editing and recovery from backup. The dashboard previously showed an unhealthy status. The endpoint checks alone do not establish full service health.
+Both [schema.sql](grove/schema.sql) and [chart.sql](grove/chart.sql) have been applied. Do not rerun either on the shared database. The latter adds private chart documents and the authenticated grove_chart function. Anonymous chart requests returned HTTP 401.
 
-## Next steps before inviting families
+From grove/ run `npm test`, `npm run test:auth` and `npm run test:sharing` with CHROME set to the Chromium executable. The sharing test uses the production bundle, simulated Google sessions and PGlite. It exercises owner saving, reload, invitation acceptance, viewer access and revocation. It does not use live accounts.
 
-1. **Check Supabase health and configure Google.** Create a Google OAuth web client with `https://swwukbafkibgazlzshkr.supabase.co/auth/v1/callback` as its redirect URI. Enable Google in Supabase. Add Grove's exact HTTPS return address to the redirect allowlist while preserving existing clients.
-2. **Connect the chart to saved trees.** The chart models partnerships and generations. The current database stores parent-child links only. Decide how to preserve partners, including couples without children, before wiring chart edits to the API. Verify that edits survive reload and viewers cannot edit.
-3. **Run a private pilot on a separate hostname.** Cloudflare Pages is the proposed host. Publish only `grove/dist/`. Test with two real accounts, including invitation acceptance, revocation, stale edits, sign-out and isolation between trees.
-4. **Prepare for public registration.** Test backups and restoration, provide export and deletion controls, review living-relative privacy, monitor abuse and verify the existing family site still works.
-
-## Repository handoff
-
-At the time of this summary, local `main` and the GitHub default branch both pointed to `f3d68ac`. The earlier preview was published in `d529e09`. Eight subsequent Grove files were staged but uncommitted, including the shared-project configuration, SQL changes, build script and login tests. The live database is ahead of the committed schema. Review `git diff --cached` before the next commit.
-
-See the [Grove README](grove/README.md) for build and test instructions. The [chart](grove/tree.js), [account and list editor](grove/app.js), and [build configuration](grove/build.mjs) are the main files for the next session.
+GitHub Pages serves the committed preview directory. Copy the production build there when releasing. The preview shares the original site’s browser origin. A dedicated hostname, backup and recovery, account deletion and a privacy review remain outstanding before wider use.

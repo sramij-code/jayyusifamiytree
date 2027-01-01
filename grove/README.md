@@ -1,6 +1,6 @@
 # Grove | Private family trees
 
-Grove is a working pilot alongside the public Jayyusi viewer. The name is provisional. The private grove schema is installed in the existing jioussyfamilytree Supabase project. The public preview still runs without login. The interactive chart is currently a temporary preview even when authentication is configured. Signed-in users save and share through the list editor. The sample uses memory only. It does not send data to Supabase. A configured build uses Supabase for signed-in sessions. Never enter real names in the sample expecting to keep them.
+Grove runs alongside the public Jayyusi viewer. Both database migrations are installed in jioussyfamilytree. Signed-in charts autosave through grove_chart. Guest changes disappear on reload. See [launch status](../GROVE_STATUS.md) for the current Google sign-in blocker.
 
 ## Product decisions
 

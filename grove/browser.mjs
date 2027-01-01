@@ -16,6 +16,13 @@ try {
     );
     const click = (name) =>
       page.getByRole("button", { name, exact: true }).first().click();
+    const family = page.locator(".branches span");
+    await family.first().waitFor();
+    const levels = await family.evaluateAll((nodes) =>
+      nodes.map((node) => Math.round(node.getBoundingClientRect().top)),
+    );
+    assert.equal(levels.length, 9);
+    assert.equal(new Set(levels).size, 4);
     await click("Explore a sample tree");
     const nodes = page.locator(".node-group");
 

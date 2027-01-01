@@ -101,7 +101,23 @@ function landing() {
   $("account").textContent = "";
   main.innerHTML = `<section class="hero"><article><small>FAMILY TREES</small><h1>A place for every generation.</h1><p>Build a connected family tree. Search in Arabic or English, zoom in and explore each branch.</p>
  ${db ? button("login", "Continue with Google", "", "primary") + "<p>Sign in to save your interactive trees and invite family.</p>" : ""}<p>Interactive preview · Changes disappear on exit or reload.</p> ${button("build", db ? "Try without saving" : "Build a free tree", "", "primary")} ${button("explore", "Explore a sample tree")} <p>${button("demo", "Simple list demo")}</p></article>
- <div class="illustration" aria-hidden="true"><div>ليلى · Layla</div><i></i><div>Nour</div><i></i><div>Adam</div></div></section>`;
+ <div class="illustration" role="img" aria-label="Sample family tree. Yousef and Layla have three children, Omar, Sami and Maryam. Omar’s children are Khaled and Sara. Sami’s son is Adam. Khaled’s daughter is Nour.">
+   <div class="branches">
+     <svg aria-hidden="true" viewBox="0 0 400 400" preserveAspectRatio="none">
+       <path d="M150 50H250 M200 50V100 M100 150V100H350V150 M250 100V250 M100 150V200 M50 350V200H150V250"/>
+       <circle cx="200" cy="50" r="4"/>
+     </svg>
+     <span>Yousef<b lang="ar">يوسف</b></span>
+     <span>Layla<b lang="ar">ليلى</b></span>
+     <span>Omar<b lang="ar">عمر</b></span>
+     <span>Sami<b lang="ar">سامي</b></span>
+     <span>Maryam<b lang="ar">مريم</b></span>
+     <span>Khaled<b lang="ar">خالد</b></span>
+     <span>Sara<b lang="ar">سارة</b></span>
+     <span>Adam<b lang="ar">آدم</b></span>
+     <span>Nour<b lang="ar">نور</b></span>
+   </div>
+ </div></section>`;
 }
 async function home(id) {
   tree = data = null;

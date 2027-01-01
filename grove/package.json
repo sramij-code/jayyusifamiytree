@@ -1,0 +1,14 @@
+{
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@supabase/supabase-js": "^2.120.1",
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.66.1",
+    "prettier": "^3.10.3"
+  },
+  "scripts": {
+    "build": "mkdir -p dist && cp index.html style.css dist/ && esbuild app.js --bundle --outfile=dist/app.js --minify && node viewer-build.mjs",
+    "test": "node test.mjs",
+    "browser": "node browser.mjs"
+  }
+}

@@ -1,0 +1,72 @@
+import { PGlite } from "@electric-sql/pglite";
+import { readFileSync } from "node:fs";
+import assert from "node:assert/strict";
+const db = new PGlite();
+const uid = (i) => "00000000-0000-0000-0000-00000000000" + i;
+await db.exec(`create role anon;create role authenticated;create schema auth;
+create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);
+create function auth.uid() returns uuid language sql as $$ select current_setting('test.identity')::uuid $$;
+insert into auth.users values ('${uid(1)}','a@example.org',now()),('${uid(2)}','b@example.org',now()),('${uid(3)}','c@example.org',null);`);
+await db.exec(readFileSync("schema.sql", "utf8"));
+const login = (i) =>
+  db.exec(`set role authenticated;set test.identity='${uid(i)}'`);
+const call = async (a, p = {}) =>
+  (
+    await db.query("select public.grove_api($1,$2) as result", [
+      a,
+      JSON.stringify(p),
+    ])
+  ).rows[0].result;
+await db.exec("set role anon");
+await assert.rejects(call("list"), /permission denied/);
+await login(3);
+await assert.rejects(call("list"), /Verified/);
+await login(1);
+await assert.rejects(
+  db.exec("select * from grove.people"),
+  /permission denied/,
+);
+const tree = await call("create", { name: "Family" });
+const read = () => call("read", { tree });
+let revision = 0;
+const edit = async (a, p) => {
+  await call(a, { ...p, tree, revision });
+  revision++;
+};
+for (const name of ["A", "B", "C"]) await edit("add", { name });
+const [a, b, c] = (await read()).people.map((x) => x.id);
+await edit("link", { person: a, other: b });
+await edit("link", { person: b, other: c });
+await assert.rejects(edit("link", { person: c, other: a }), /loop/);
+await assert.rejects(
+  call("remove", { tree, revision: 0, person: a }),
+  /changed/,
+);
+const email = "b@example.org";
+await edit("invite", { email });
+await login(2);
+assert.equal((await call("list"))[0].role, "invited");
+await assert.rejects(read(), /denied/);
+await call("accept", { tree });
+assert.equal((await read()).people.length, 3);
+assert.deepEqual((await read()).shares, []);
+await assert.rejects(edit("remove", { person: a }), /denied/);
+const second = await call("create", { name: "Other" });
+await call("add", { tree: second, revision: 0, name: "D" });
+const stranger = (await call("read", { tree: second })).people[0].id;
+await login(1);
+await assert.rejects(
+  edit("link", { person: a, other: stranger }),
+  /foreign key/,
+);
+await edit("revoke", { email });
+await login(2);
+await assert.rejects(read(), /denied/);
+await login(1);
+await edit("remove", { person: b });
+assert.deepEqual((await read()).links, []);
+await call("create", { name: "2" });
+await call("create", { name: "3" });
+await assert.rejects(call("create", { name: "4" }), /limit/);
+await db.close();
+console.log("Database checks passed");

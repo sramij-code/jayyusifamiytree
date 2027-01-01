@@ -1,0 +1,241 @@
+import { createClient } from "@supabase/supabase-js";
+import { url, key } from "./config";
+const db =
+  url && key ? createClient(url, key, { auth: { flowType: "pkce" } }) : null;
+const $ = (id) => document.getElementById(id),
+  main = $("main");
+const esc = (x) =>
+  String(x).replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
+const button = (action, title, value = "", cls = "") =>
+  `<button dir="auto" class="${cls}" data-act="${action}" value="${esc(value)}">${esc(title)}</button>`;
+const form = (act, label, submit, type = "text", value = "") =>
+  `<form data-act="${act}"><label>${label}<input dir="auto" type="${type}" name="${type === "email" ? "email" : "name"}" value="${esc(value)}" maxlength="${type === "email" ? 254 : 100}" required></label><button dir="auto" class="primary">${submit}</button></form>`;
+let demo = false,
+  user,
+  trees = [],
+  tree,
+  data,
+  selected,
+  busy = false,
+  epoch = 0;
+const samples = new Map();
+function sample(action, p) {
+  let d = samples.get(p.tree);
+  if (action === "create") {
+    if (samples.size >= 3) throw Error("Free tree limit reached");
+    const id = crypto.randomUUID();
+    samples.set(id, {
+      title: p.name,
+      owner: true,
+      people: [],
+      links: [],
+      shares: [],
+    });
+    return id;
+  }
+  if (action === "list")
+    return [...samples].map(([id, x]) => ({
+      id,
+      title: x.title,
+      role: "owner",
+    }));
+  if (action === "read") return d;
+  if (action === "add" && d.people.length >= 1000)
+    throw Error("Free people limit reached");
+  if (action === "add")
+    d.people.push({ name: p.name, id: crypto.randomUUID() });
+  if (action === "remove") {
+    d.people = d.people.filter((x) => x.id !== p.person);
+    d.links = d.links.filter((l) => !l.includes(p.person));
+  }
+  if (action === "rename")
+    d.people.find((x) => x.id === p.person).name = p.name;
+  if (action === "link") {
+    if (d.links.filter((l) => l[1] === p.other).length >= 6)
+      throw Error("Parent limit reached");
+    const seen = new Set([p.other]);
+    for (const id of seen)
+      for (const [a, b] of d.links) if (a === id) seen.add(b);
+    if (seen.has(p.person)) throw Error("This would create an ancestry loop");
+    d.links.push([p.person, p.other]);
+  }
+  if (action === "unlink")
+    d.links = d.links.filter(([a, b]) => a !== p.person || b !== p.other);
+  return p.tree;
+}
+async function api(action, payload = {}) {
+  if (demo) return sample(action, payload);
+  const stamp = epoch;
+  const r = await db.rpc("grove_api", { action, payload });
+  if (stamp !== epoch) throw Error("Session changed");
+  if (r.error)
+    throw Error(
+      r.error.code === "P0001"
+        ? r.error.message
+        : "Request failed. Check your connection and entries, then refresh.",
+    );
+  return r.data;
+}
+function landing() {
+  epoch++;
+  user = tree = data = selected = null;
+  trees = [];
+  demo = false;
+  samples.clear();
+  $("session").innerHTML = "";
+  $("account").textContent = "";
+  main.innerHTML = `<section class="hero"><article><small>FAMILY TREES</small><h1>A place for every generation.</h1><p>Build a connected family tree. Search in Arabic or English, zoom in and explore each branch.</p>
+ ${db ? button("login", "Continue with Google", "", "primary") : "<p>Preview · Try it without an account. Changes last until you reload or exit.</p>"} ${button("build", "Build a free tree", "", "primary")} ${button("explore", "Explore a sample tree")} <p>${button("demo", "Simple list demo")}</p></article>
+ <div class="illustration" aria-hidden="true"><div>ليلى · Layla</div><i></i><div>Nour</div><i></i><div>Adam</div></div></section>`;
+}
+async function home(id) {
+  tree = data = null;
+  main.innerHTML = "<p>Loading…</p>";
+  $("account").textContent = demo
+    ? "Sample · Changes disappear on exit or reload"
+    : user.email + " · Free";
+  $("session").innerHTML = button("exit", demo ? "Exit preview" : "Sign out");
+  trees = await api("list");
+  if (id && trees.some((t) => t.id === id)) {
+    tree = trees.find((t) => t.id === id);
+    data = await api("read", { tree: id });
+    render();
+    return;
+  }
+  main.innerHTML = `<small>YOUR LIBRARY</small><h1>Family trees</h1><div class="cards">${trees.map((t) => button(t.role === "invited" ? "accept" : "open", t.title + " · " + (t.role === "invited" ? "Accept invitation" : t.role), t.id)).join("")}</div><section>${form("create", "New tree name", "Create tree")}<p>Private by default · Up to 3 trees on Free</p></section>`;
+}
+function render() {
+  const { owner, people, links, shares } = data;
+  const person = people.find((x) => x.id === selected) || people[0];
+  selected = person?.id;
+  const name = (id) => people.find((x) => x.id === id)?.name;
+  const node = (id) => button("select", name(id), id, "person");
+  function row(parent) {
+    const ids = links
+      .filter((l) => l[parent ? 1 : 0] === selected)
+      .map((l) => l[parent ? 0 : 1]);
+    const options = people.filter(
+      (x) => x.id !== selected && !ids.includes(x.id),
+    );
+    return `<div class="row"><small>${parent ? "PARENTS" : "CHILDREN"}</small><div>${ids.map((id) => "<span>" + node(id) + (owner ? button(parent ? "detach" : "unlink", "Unlink", id) : "") + "</span>").join("") || "<p>None linked yet</p>"}</div>
+ ${owner && options.length ? `<form data-act="${parent ? "parent" : "link"}"><select aria-label="Choose a ${parent ? "parent" : "child"}" name="other" required><option value="">Choose a person</option>${options.map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join("")}</select><button>Link ${parent ? "parent" : "child"}</button></form>` : ""}</div>`;
+  }
+  main.innerHTML = `${button("home", "← All trees")} ${button("open", "Refresh", tree.id)}
+ <h1 dir="auto">${esc(tree.title)}</h1><p>${people.length} people · ${owner ? "Owner" : "View only"}</p>
+ <div class="workspace"><aside>${owner ? form("add", "Person’s name", "Add") : ""}
+ <label>Find a person<input id="search" type="search" dir="auto"></label>
+ <div id="list">${people.map((x) => button("select", x.name, x.id, x.id === selected ? "active" : "")).join("")}</div></aside>
+ <section class="chart">${person ? row(true) + '<h2 dir="auto">' + esc(person.name) + "</h2>" + row(false) : "<h2>Start with yourself</h2><p>Add a person, then add a relative and link them.</p>"}</section></div>
+ ${owner && person ? `<details><summary>Edit selected person</summary>${form("rename", "Name", "Save", "text", person.name)}${button("remove", "Remove person")}</details>` : ""}
+ ${owner && !demo ? `<details><summary>Share with family (${shares.length})</summary><p>Invite a viewer by their Google email. Send them this site address yourself. They have seven days to sign in and accept. Viewers can see everyone in this tree.</p>${form("invite", "Google email", "Invite", "email")}${shares.map((x) => "<p>" + esc(x.email) + " · " + x.status + " " + button("revoke", "Revoke", x.email) + "</p>").join("")}</details>` : ""}`;
+  if ($("search"))
+    $("search").oninput = (e) => {
+      for (const item of $("list").children)
+        item.hidden = !item.textContent
+          .toLowerCase()
+          .includes(e.target.value.toLowerCase());
+    };
+}
+async function run(a, v, p = {}) {
+  if (busy) return;
+  busy = true;
+  $("error").textContent = "";
+  try {
+    if (a === "login") {
+      const { error } = await db.auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo: location.origin + location.pathname },
+      });
+      if (error) throw error;
+      return;
+    }
+    if (a === "exit") {
+      if (!demo) {
+        const { error } = await db.auth.signOut({ scope: "local" });
+        if (error) throw error;
+      }
+      return landing();
+    }
+    if (a === "build" || a === "explore")
+      return location.assign(a === "build" ? "tree.html?new" : "tree.html");
+    if (a === "demo") {
+      demo = true;
+      const id = sample("create", { name: "The Olive Family" });
+      Object.assign(samples.get(id), {
+        people: ["Nour", "ليلى", "Samir", "Adam", "Maya"].map((name, i) => ({
+          id: String(i),
+          name,
+        })),
+        links: [
+          ["1", "0"],
+          ["2", "0"],
+          ["0", "3"],
+          ["0", "4"],
+        ],
+      });
+      return await home(id);
+    }
+    if (a === "home" || a === "open") return await home(v);
+    if (a === "select") {
+      selected = v;
+      render();
+      return;
+    }
+    if (
+      a === "remove" &&
+      !confirm("Remove this person and all their connections?")
+    )
+      return;
+    if (p.name !== undefined && !(p.name = p.name.trim()))
+      throw Error("Enter a name");
+    const args = {
+      tree: tree?.id,
+      revision: data?.revision,
+      person: selected,
+      ...p,
+    };
+    if (a === "accept") args.tree = v;
+    if (a === "revoke") args.email = v;
+    if (a === "unlink") args.other = v;
+    if (a === "parent" || a === "detach") {
+      args.person = v || p.other;
+      args.other = selected;
+      a = a === "parent" ? "link" : "unlink";
+    }
+    const id = await api(a, args);
+    await home(id);
+  } catch (e) {
+    $("error").textContent = e.message;
+    if (!data && user)
+      main.innerHTML =
+        button("home", "Retry loading trees") + " " + button("exit", "Exit");
+  } finally {
+    busy = false;
+  }
+}
+document.onclick = (e) => {
+  const b = e.target.closest("button[data-act]");
+  if (b) run(b.dataset.act, b.value);
+};
+document.onsubmit = (e) => {
+  e.preventDefault();
+  run(e.target.dataset.act, "", Object.fromEntries(new FormData(e.target)));
+};
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && user && tree && data && !data.owner && !busy)
+    run("open", tree.id);
+});
+if (db) {
+  db.auth.onAuthStateChange((event, s) => {
+    if (event === "SIGNED_OUT" || (user && user.id !== s?.user.id)) landing();
+  });
+  db.auth.getSession().then(({ data: { session }, error }) => {
+    if (session) {
+      user = session.user;
+      run("home");
+    } else {
+      landing();
+      if (error) $("error").textContent = error.message;
+    }
+  });
+} else landing();

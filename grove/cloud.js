@@ -157,6 +157,15 @@ if (tid) {
         if (stopped) return;
         revision = data.revision;
         this.owner = data.owner;
+        if (data.owner) {
+          back.textContent = "← Sharing & contributors";
+          const note = document.createElement("p");
+          note.dir = "ltr";
+          note.className = "modal-field";
+          note.textContent =
+            "Adding a relative doesn’t grant access. Use Sharing & contributors to invite them.";
+          document.getElementById("modal-name").parentElement.after(note);
+        }
         this.contributor = data.contributor;
         message(
           data.owner

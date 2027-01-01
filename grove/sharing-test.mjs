@@ -113,9 +113,13 @@ try {
   await a.reload();
   await a.locator(".node-group").nth(1).waitFor();
   await a.locator("#library").click();
+  await a.getByText(/Only you have access/).waitFor();
+  await a.getByText("← All trees").click();
+  await a.getByRole("button", { name: "Contributors & viewers" }).click();
+  await a.getByText(/Only you have access/).waitFor();
   await a.getByLabel("Google email").fill("b@example.org");
   await a.getByText("Invite", { exact: true }).click();
-  await a.getByText(/Pending/).waitFor();
+  await a.locator("#members .pending").waitFor();
   const b = await account(2);
   await b.getByText(/Accept invitation/).click();
   await b.getByText("Open interactive tree").click();
@@ -128,11 +132,28 @@ try {
   await a.getByLabel("Google email").fill("b@example.org");
   await a.locator("select[name=role]").selectOption("contributor");
   await a.getByText("Invite", { exact: true }).click();
-  await a.getByText(/Contributor · Pending/).waitFor();
+  await a
+    .locator("#members .member-role")
+    .getByText(/Contributor/)
+    .waitFor();
+  await a.locator("#members .pending").waitFor();
+  await a.getByLabel("Google email").fill("B@example.org");
+  await a.getByText("Invite", { exact: true }).click();
+  await a.getByText(/already listed/).waitFor();
   await b.goto(site);
   await b.getByText(/Accept invitation/).click();
   await b.getByText("Open interactive tree").click();
   await b.locator(".node-group").first().click();
+  await a.getByText("Refresh access").click();
+  await a.locator(".members .accepted").waitFor();
+  assert.equal(
+    await a.getByLabel("Google email").inputValue(),
+    "B@example.org",
+  );
+  assert.match(
+    await a.locator(".access-count").innerText(),
+    /1 contributor · 0 viewers · 0 pending/,
+  );
   await b.locator("#suggest").click();
   await b.locator("#suggestion select[name=kind]").selectOption("rename");
   await b.locator("#suggestion input[name=name]").fill("Corrected");
@@ -140,6 +161,7 @@ try {
   await b.getByText("Sent for owner review").waitFor();
   await b.locator("#library").click();
   await b.getByText("My suggestions (1)").waitFor();
+  assert.equal(await b.locator("#members").count(), 0);
   await a.getByText("Refresh", { exact: true }).click();
   await a.getByText("Review suggestions (1)").waitFor();
   await a.getByText("Approve", { exact: true }).click();
@@ -207,7 +229,11 @@ async function checkCollaboration(owner, b) {
   await owner.getByLabel("Google email").fill("e@example.org");
   await owner.locator("select[name=role]").selectOption("contributor");
   await owner.getByText("Invite", { exact: true }).click();
-  await owner.getByText(/e@example.org · Contributor · Pending/).waitFor();
+  await owner
+    .locator(".members li")
+    .filter({ hasText: "e@example.org" })
+    .locator(".pending")
+    .waitFor();
   const c = await account(5);
   await c.getByText(/Accept invitation/).click();
   await c.getByText("Open interactive tree").click();

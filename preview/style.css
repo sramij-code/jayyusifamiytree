@@ -387,3 +387,62 @@ dialog form div {
   padding: 12px;
   border-radius: 6px;
 }
+.sharing:focus {
+  outline: 2px solid #739687;
+  outline-offset: 3px;
+}
+.sharing h4 {
+  margin: 0;
+  font-size: 18px;
+}
+.access-count {
+  color: #154e41;
+  font-weight: 600;
+}
+.members {
+  padding: 0;
+  list-style: none;
+}
+.members li {
+  padding: 12px 0;
+  border-top: 1px solid #d8ddd4;
+}
+.members li > div {
+  min-width: 0;
+}
+.member-role {
+  margin-top: 6px;
+  font-size: 14px;
+}
+.badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 14px;
+  font-weight: 600;
+}
+.accepted {
+  background: #deeadc;
+  color: #154e41;
+}
+.pending {
+  background: #fff2d5;
+  color: #714715;
+}
+.expired {
+  background: #f5e0dc;
+  color: #803325;
+}
+#access-message:not(:empty) {
+  padding: 12px;
+  background: #edf2ec;
+  color: #193c35;
+  border-radius: 10px;
+}
+@media (max-width: 540px) {
+  .sharing {
+    padding: 16px;
+  }
+  .sharing form label:first-child {
+    flex-basis: 100%;
+  }
+}

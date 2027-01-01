@@ -85,7 +85,7 @@ async function home(id) {
     .map(
       (t) => `<section class="tree-card"><h3 dir="auto">${esc(t.title)}</h3>
   ${t.pending ? `<small>${t.pending} to review</small>` : ""}
-  ${button("open", "Open & manage", t.id, "primary")}
+  <div class="cards">${button("open", "Open & manage", t.id, "primary")} ${button("access", "Contributors & viewers", t.id)}</div>
   <div>${button("rename_tree", "Rename", t.id)} ${full ? "<button disabled>Duplicate</button>" : button("duplicate_tree", "Duplicate", t.id)} ${button("delete_tree", "Delete", t.id, "danger")}</div></section>`,
     )
     .join("")}</div>
@@ -202,16 +202,40 @@ function suggestions() {
  ${pending.map(card).join("")}
  ${history.length ? `<details><summary>Recent decisions</summary>${history.map(card).join("")}</details>` : ""}</section>`;
 }
+function roster(shares) {
+  const count = (n, word) => n + " " + word + (n === 1 ? "" : "s");
+  const active = shares.filter((x) => x.status === "Accepted");
+  const contributors = active.filter((x) => x.role === "Contributor").length;
+  const waiting = shares.filter((x) => x.status === "Pending").length;
+  const expired = shares.length - active.length - waiting;
+  return `<p class="access-count">${count(contributors, "contributor")} · ${count(active.length - contributors, "viewer")} · ${waiting} pending${expired ? " · " + expired + " expired" : ""}</p>
+ ${
+   shares.length
+     ? `<ul class="members">${shares
+         .map(
+           (x) => `<li class="cards">
+ <div><bdi>${esc(x.email)}</bdi><div class="member-role">${esc(x.role)} · <span class="badge ${x.status.toLowerCase()}">${esc(x.status)}</span></div></div>
+ ${button("revoke", "Revoke", x.email)}</li>`,
+         )
+         .join("")}</ul>`
+     : "<p>Only you have access. Adding someone to the family tree doesn’t invite them to contribute.</p>"
+ }
+ ${waiting ? "<p>Pending invitations don’t grant access until the recipient accepts.</p>" : ""}
+ ${expired ? "<p>Revoke an expired invitation to invite that email again.</p>" : ""}`;
+}
 function sharing(shares) {
   const link = new URL("./", location.href).href;
-  return `<section class="sharing"><h3>Share with family</h3>
- <p>Everyone invited can see the entire tree. Contributors can suggest changes. Only you can publish them. Owners and contributors see a count when working on the same person.</p>
+  return `<section class="sharing" id="access" tabindex="-1" aria-labelledby="access-title">
+ <div class="cards"><h3 id="access-title">Contributors & viewers</h3>${button("refresh-access", "Refresh access")}</div>
+ <div id="members" aria-live="polite">${roster(shares)}</div>
+ <div class="change"><h4>Invite a family member</h4>
+ <p>Both roles can see the entire tree. Contributors can suggest changes for your approval. Viewers can only browse.</p>
  <form data-act="invite"><label>Google email<input name="email" type="email" maxlength="254" required></label>
  <label>Access<select name="role"><option value="viewer">Viewer</option><option value="contributor">Contributor</option></select></label>
  <button class="primary">Invite</button></form>
- <p>Send this link yourself. Grove doesn’t email invitations. Your relative has seven days to sign in with the invited Google account and accept.</p>
- <div class="cards"><a href="${esc(link)}">${esc(link)}</a> ${button("copy", "Copy link")}</div>
- ${shares.map((x) => `<div class="change cards"><span>${esc(x.email)} · ${x.role} · ${x.status}</span> ${button("revoke", "Revoke", x.email)}</div>`).join("")}</section>`;
+ <p id="access-message" role="status"></p>
+ <p>Grove doesn’t send email. Share this link yourself. Your relative has seven days to sign in with the invited Google account and accept.</p>
+ <div class="cards"><a href="${esc(link)}">${esc(link)}</a> ${button("copy", "Copy link")}</div></div></section>`;
 }
 function render() {
   const { owner, people, links, shares } = data;
@@ -221,7 +245,7 @@ function render() {
     <p>${owner ? "Owner · You control access" : data.contributor ? "Contributor · Owner approval required" : "Shared with you · View only"}</p>
     ${button("chart", "Open interactive tree", tree.id, "primary")}
     <p id="notice" role="status"></p>
-    ${owner || data.contributor ? suggestions() : ""}${owner ? sharing(shares) + historyPanel() : ""}`;
+    ${owner ? sharing(shares) : ""}${owner || data.contributor ? suggestions() : ""}${owner ? historyPanel() : ""}`;
     return;
   }
   const person = people.find((x) => x.id === selected) || people[0];
@@ -245,7 +269,7 @@ function render() {
  <div id="list">${people.map((x) => button("select", x.name, x.id, x.id === selected ? "active" : "")).join("")}</div></aside>
  <section class="chart">${person ? row(true) + '<h2 dir="auto">' + esc(person.name) + "</h2>" + row(false) : "<h2>Start with yourself</h2><p>Add a person, then add a relative and link them.</p>"}</section></div>
  ${owner && person ? `<details><summary>Edit selected person</summary>${form("rename", "Name", "Save", "text", person.name)}${button("remove", "Remove person")}</details>` : ""}
- ${owner ? `<details><summary>Share with family (${shares.length})</summary><p>Invite a viewer by their Google email. Send them this site address yourself. They have seven days to sign in and accept. Viewers can see everyone in this tree.</p>${form("invite", "Google email", "Invite", "email")}${shares.map((x) => "<p>" + esc(x.email) + " · " + x.status + " " + button("revoke", "Revoke", x.email) + "</p>").join("")}</details>` : ""}`;
+ ${owner ? `<details id="access"><summary>Viewers (${shares.length})</summary><p>Invite a viewer by their Google email. Send them this site address yourself. They have seven days to sign in and accept. Viewers can see everyone in this tree.</p>${form("invite", "Google email", "Invite", "email")}${shares.map((x) => "<p>" + esc(x.email) + " · " + x.status + " " + button("revoke", "Revoke", x.email) + "</p>").join("")}</details>` : ""}`;
   if ($("search"))
     $("search").oninput = (e) => {
       for (const item of $("list").children)
@@ -259,9 +283,43 @@ async function run(a, v, p = {}) {
   busy = true;
   $("error").textContent = "";
   try {
+    if (a === "access") {
+      await home(v);
+      const section = $("access");
+      if (section) {
+        if (section.tagName === "DETAILS") section.open = true;
+        section.focus();
+        section.scrollIntoView();
+      }
+      return;
+    }
+    if (a === "refresh-access") {
+      const latest = await api("read", { tree: tree.id });
+      if (!latest.owner) return await home();
+      data.shares = latest.shares;
+      $("members").innerHTML = roster(latest.shares);
+      $("access-message").textContent = "Access list refreshed.";
+      return;
+    }
+    if (a === "invite" && $("access-message")) {
+      const entry = data.shares.find(
+        (x) => x.email === p.email.trim().toLowerCase(),
+      );
+      if (entry) {
+        $("access-message").textContent =
+          entry.email +
+          " is already listed as " +
+          entry.role +
+          " · " +
+          entry.status +
+          ".";
+        $("members").scrollIntoView({ block: "nearest" });
+        return;
+      }
+    }
     if (a === "copy") {
       await navigator.clipboard.writeText(new URL("./", location.href).href);
-      $("notice").textContent = "Link copied.";
+      $("access-message").textContent = "Link copied.";
       return;
     }
     if (a === "chart")
@@ -356,6 +414,22 @@ async function run(a, v, p = {}) {
     if (a === "create")
       return location.assign("tree.html?tree=" + encodeURIComponent(id));
     await home(id);
+    if (a === "invite" && $("access-message")) {
+      const entry = data.shares.find(
+        (x) => x.email === p.email.trim().toLowerCase(),
+      );
+      $("access-message").textContent = entry
+        ? "Invitation saved for " +
+          entry.email +
+          " · " +
+          entry.role +
+          " · " +
+          entry.status +
+          ". Send the link below."
+        : "Refresh access to verify the invitation.";
+      $("members").scrollIntoView({ block: "nearest" });
+      return;
+    }
     if ($("notice"))
       $("notice").textContent =
         {
@@ -367,7 +441,9 @@ async function run(a, v, p = {}) {
           revoke: "Access removed.",
         }[a] || "";
   } catch (e) {
-    $("error").textContent = e.message;
+    if (["invite", "refresh-access", "copy"].includes(a) && $("access-message"))
+      $("access-message").textContent = e.message;
+    else $("error").textContent = e.message;
     if (!data && user)
       main.innerHTML =
         button("home", "Retry loading trees") + " " + button("exit", "Exit");

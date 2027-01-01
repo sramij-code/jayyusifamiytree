@@ -64,7 +64,7 @@ Run `npm run browser` after building to exercise the controls with temporary dat
 
 The [family migration](grove/family.sql) was applied once on the shared project. Anonymous requests to grove_family returned HTTP 401. Existing invitations remain read-only.
 
-1. In My trees choose Open & manage, or use Tree & sharing from the chart. Enter a Google email, select Contributor and click Invite. Copy and send the Grove link manually. For an existing viewer, revoke and invite again with the new role.
+1. In My trees choose Contributors & viewers, or use Sharing & contributors from the owner’s chart. Refresh access updates the list without clearing your draft. Only accepted invitations count toward active contributor and viewer totals. Adding a person to the chart does not invite them. Enter a Google email, select Contributor and click Invite. Copy and send the Grove link manually. For an existing viewer, revoke and invite again with the new role.
 2. The relative signs in and accepts within seven days. Contributors see the whole tree. Select a person, choose Suggest change and send a correction or a new son, daughter or wife for review. Pick the other parent when prompted. The relative can withdraw pending suggestions and see their own recent decisions.
 3. The owner sees a pending count in My trees. Open the review section and refresh for new submissions. Check the note and person before approving or declining. Approval applies one change to the current chart. A changed target or parent can require a new suggestion. Decline the stale entry and ask the contributor to resubmit.
 4. Revocation clears that recipient’s pending suggestions and decision history. Approved edits remain. Copies start private with no review queue.

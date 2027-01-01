@@ -53,3 +53,9 @@ Both [schema.sql](grove/schema.sql) and [chart.sql](grove/chart.sql) have been a
 From grove/ run `npm test`, `npm run test:auth` and `npm run test:sharing` with CHROME set to the Chromium executable. The sharing test uses the production bundle, simulated Google sessions and PGlite. It exercises owner saving, reload, invitation acceptance, viewer access and revocation. It does not use live accounts.
 
 GitHub Pages serves the committed preview directory. Copy the production build there when releasing. The preview shares the original site’s browser origin. A dedicated hostname, backup and recovery, account deletion and a privacy review remain outstanding before wider use.
+
+## Tree library
+
+[manage.sql](grove/manage.sql) was applied once after chart.sql. Anonymous calls to grove_manage returned HTTP 401. My trees shows up to three owned trees per free account. Shared trees appear separately and use no slots. Only owners can rename, duplicate or permanently delete. Copies include saved people and relationships and start private. Deletion requires typing the exact title and removes viewer access. There is no undo.
+
+Run `npm run browser` after building to exercise the controls with temporary data on mobile and desktop. Database tests use isolated records for deletion, stale revisions, limits and access checks.

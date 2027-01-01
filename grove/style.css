@@ -223,3 +223,55 @@ h2:before {
     margin-top: 8px;
   }
 }
+.tree-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 16px;
+}
+.tree-card {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: 16px;
+}
+.tree-card h3,
+dialog h3 {
+  font:
+    normal 28px Georgia,
+    serif;
+  margin: 0;
+}
+.tree-card > div {
+  margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.tree-card > div button {
+  padding: 10px 7px;
+  font-size: 14px;
+}
+.danger,
+dialog [role="alert"] {
+  color: #962f23;
+}
+button:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+dialog {
+  border: none;
+  border-radius: 18px;
+  padding: 28px;
+  width: min(430px, 94vw);
+  color: inherit;
+}
+dialog::backdrop {
+  background: #122c2799;
+}
+dialog form {
+  display: block;
+}
+dialog form div {
+  text-align: right;
+}

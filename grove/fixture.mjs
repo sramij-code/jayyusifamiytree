@@ -11,6 +11,7 @@ insert into auth.users values ('${uid(1)}','a@example.org',now()),('${uid(2)}','
 insert into auth.identities select id,'google',jsonb_build_object('email',email,'email_verified',true) from auth.users where id<>'${uid(4)}';`);
 await db.exec(readFileSync("schema.sql", "utf8"));
 await db.exec(readFileSync("chart.sql", "utf8"));
+await db.exec(readFileSync("manage.sql", "utf8"));
 const login = (i) =>
   db.exec(`set role authenticated;set test.identity='${uid(i)}'`);
 const call = async (a, p = {}) =>

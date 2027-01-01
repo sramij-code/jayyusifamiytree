@@ -97,5 +97,41 @@ await assert.rejects(chart(), /permission denied/);
 await login(1);
 await call("create", { name: "3" });
 await assert.rejects(call("create", { name: "4" }), /limit/);
+const manage = async (action, tree, revision, name) =>
+  (
+    await db.query("select public.grove_manage($1,$2) as id", [
+      action,
+      JSON.stringify({ tree, revision, name }),
+    ])
+  ).rows[0].id;
+await assert.rejects(manage("duplicate_tree", id, 3, "copy"), /limit/);
+const third = (await call("list")).find((t) => t.title === "3");
+await assert.rejects(manage("delete_tree", third.id, 0, "wrong"), /match/);
+await manage("delete_tree", third.id, 0, "3");
+await call("invite", { tree: id, revision: 3, email });
+await login(2);
+await call("accept", { tree: id });
+for (const op of ["duplicate_tree", "rename_tree", "delete_tree"])
+  await assert.rejects(manage(op, id, 4, "2"), /denied/);
+await login(1);
+const copy = await manage("duplicate_tree", id, 4, "copy");
+assert.deepEqual((await call("read", { tree: copy })).shares, []);
+assert.deepEqual(
+  (await db.query("select public.grove_chart($1) as data", [copy])).rows[0].data
+    .document,
+  doc,
+);
+await manage("rename_tree", copy, 0, "backup");
+await assert.rejects(manage("delete_tree", copy, 0, "backup"), /changed/);
+await manage("delete_tree", copy, 1, "backup");
+assert.deepEqual((await chart()).document, doc);
+const legacy = await manage("duplicate_tree", tree, revision, "Legacy");
+assert.deepEqual(
+  (await call("read", { tree: legacy })).people,
+  (await read()).people,
+);
+await manage("delete_tree", id, 4, "2");
+await login(2);
+await assert.rejects(chart(), /denied/);
 await db.close();
 console.log("Database checks passed");

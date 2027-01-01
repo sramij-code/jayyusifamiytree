@@ -18,6 +18,19 @@ let demo = false,
 const samples = new Map();
 function sample(action, p) {
   let d = samples.get(p.tree);
+  if (action === "delete_tree") {
+    samples.delete(p.tree);
+    return p.tree;
+  }
+  if (action === "rename_tree") {
+    d.title = p.name;
+    return p.tree;
+  }
+  if (action === "duplicate_tree") {
+    const id = sample("create", p);
+    samples.set(id, { ...structuredClone(d), title: p.name, shares: [] });
+    return id;
+  }
   if (action === "create") {
     if (samples.size >= 3) throw Error("Free tree limit reached");
     const id = crypto.randomUUID();
@@ -63,7 +76,12 @@ function sample(action, p) {
 async function api(action, payload = {}) {
   if (demo) return sample(action, payload);
   const stamp = epoch;
-  const r = await db.rpc("grove_api", { action, payload });
+  const r = await db.rpc(
+    ["delete_tree", "rename_tree", "duplicate_tree"].includes(action)
+      ? "grove_manage"
+      : "grove_api",
+    { action, payload },
+  );
   if (stamp !== epoch) throw Error("Session changed");
   if (r.error)
     throw Error(
@@ -99,7 +117,91 @@ async function home(id) {
     render();
     return;
   }
-  main.innerHTML = `<small>YOUR LIBRARY</small><h1>Family trees</h1><div class="cards">${trees.map((t) => button(t.role === "invited" ? "accept" : "open", t.title + " · " + (t.role === "invited" ? "Accept invitation" : t.role), t.id)).join("")}</div><section>${form("create", "New tree name", "Create tree")}<p>Private by default · Up to 3 trees on Free</p></section>`;
+  if (location.search.includes("manage="))
+    history.replaceState(null, "", location.pathname);
+  const mine = trees.filter((t) => t.role === "owner");
+  const shared = trees.filter((t) => t.role !== "owner");
+  const full = mine.length >= 3;
+  main.innerHTML = `<small>YOUR LIBRARY</small><h1>My trees</h1>
+  <p>Free plan · ${mine.length} of 3 trees used. Shared trees don’t count.</p>
+  <div class="tree-grid">${mine
+    .map(
+      (t) => `<section class="tree-card"><h3 dir="auto">${esc(t.title)}</h3>
+  ${button("open", "Open & manage", t.id, "primary")}
+  <div>${button("rename_tree", "Rename", t.id)} ${full ? "<button disabled>Duplicate</button>" : button("duplicate_tree", "Duplicate", t.id)} ${button("delete_tree", "Delete", t.id, "danger")}</div></section>`,
+    )
+    .join("")}</div>
+  <section>${full ? "You’ve reached the free limit. Remove a tree to create or duplicate another." : form("create", "New tree name", "Create tree")}</section>
+  ${shared.length ? `<h3>Shared with me</h3><div class="cards">${shared.map((t) => button(t.role === "invited" ? "accept" : "open", t.title + " · " + (t.role === "invited" ? "Accept invitation" : "View only"), t.id)).join("")}</div>` : ""}
+  <p id="notice" role="status"></p>`;
+}
+async function manage(action, id) {
+  const target = trees.find((t) => t.id === id && t.role === "owner");
+  if (!target) return;
+  const details = await api("read", { tree: id });
+  const deleting = action === "delete_tree",
+    copy = action === "duplicate_tree";
+  const title = deleting
+    ? "Delete tree"
+    : copy
+      ? "Duplicate tree"
+      : "Rename tree";
+  const dialog = document.createElement("dialog");
+  dialog.setAttribute("aria-labelledby", "manage-title");
+  dialog.innerHTML = `<h3 id="manage-title">${title}</h3><p><bdi>${esc(target.title)}</bdi></p>
+ <p>${deleting ? "This permanently deletes everyone and every relationship in this tree, including all viewer access. This cannot be undone." : copy ? "The copy is private. It includes saved people and relationships, without any invitations or viewers." : "Viewers will see the new name."}</p>
+ <form><label>${deleting ? "Type the exact tree name to confirm" : copy ? "Name for the copy" : "New tree name"}<input required maxlength="100" dir="auto"></label>
+ <p role="alert"></p><div><button type="button">Cancel</button> <button class="${deleting ? "danger" : "primary"}">${title}</button></div></form>`;
+  main.append(dialog);
+  const input = dialog.querySelector("input");
+  input.value = deleting
+    ? ""
+    : copy
+      ? "Copy of " + Array.from(target.title).slice(0, 42).join("")
+      : target.title;
+  const submit = dialog.querySelector("button:last-child");
+  const validate = () =>
+    (submit.disabled = deleting
+      ? input.value !== target.title
+      : !input.value.trim());
+  input.oninput = validate;
+  validate();
+  const cancel = dialog.querySelector("button");
+  cancel.onclick = () => dialog.close();
+  dialog.onclose = () => dialog.remove();
+  dialog.onsubmit = async (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (submit.disabled || busy) return;
+    busy = true;
+    cancel.disabled = submit.disabled = input.disabled = true;
+    dialog.oncancel = (e) => e.preventDefault();
+    try {
+      await api(action, {
+        tree: id,
+        revision: details.revision,
+        name: deleting ? input.value : input.value.trim(),
+      });
+      dialog.close();
+      await home();
+      $("notice").textContent = deleting
+        ? "Tree deleted."
+        : copy
+          ? "Private copy created."
+          : "Tree renamed.";
+    } catch (err) {
+      if (dialog.isConnected) {
+        dialog.querySelector("[role=alert]").textContent = err.message;
+        cancel.disabled = input.disabled = false;
+        dialog.oncancel = null;
+        validate();
+      } else $("error").textContent = err.message;
+    } finally {
+      busy = false;
+    }
+  };
+  dialog.showModal();
+  input.select();
 }
 function render() {
   const { owner, people, links, shares } = data;
@@ -213,6 +315,8 @@ async function run(a, v, p = {}) {
       });
       return await home(id);
     }
+    if (["delete_tree", "rename_tree", "duplicate_tree"].includes(a))
+      return await manage(a, v);
     if (a === "home" || a === "open") return await home(v);
     if (a === "select") {
       selected = v;

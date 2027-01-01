@@ -144,7 +144,7 @@ h2 {
   font: normal 0.85em/1.5 system-ui;
   opacity: 0.85;
 }
-.branches span:nth-of-type(-n+2) {
+.branches span:nth-of-type(-n + 2) {
   background: #154e41;
   color: white;
 }
@@ -321,4 +321,39 @@ dialog form {
 }
 dialog form div {
   text-align: right;
+}
+.review,
+.sharing {
+  overflow-wrap: anywhere;
+}
+.review h3,
+.sharing h3 {
+  margin: 0;
+  font:
+    normal 26px Georgia,
+    serif;
+}
+.review .cards,
+.sharing .cards {
+  justify-content: space-between;
+}
+.change {
+  border-top: 1px solid #d8ddd4;
+  margin-top: 16px;
+  padding-top: 16px;
+}
+.change h3 {
+  font-size: 21px;
+  margin: 10px 0;
+}
+.change small {
+  letter-spacing: normal;
+}
+.review a,
+.sharing a {
+  color: #154e41;
+  min-width: 0;
+}
+.sharing select {
+  width: 100%;
 }

@@ -1,13 +1,13 @@
 # Grove | Private family trees
 
-Grove runs alongside the public Jayyusi viewer. Both database migrations are installed in jioussyfamilytree. Signed-in charts autosave through grove_chart. Guest changes disappear on reload. See [launch status](../GROVE_STATUS.md) for live login verification and remaining checks.
+Grove runs alongside the public Jayyusi viewer. The schema, chart, manage and family migrations are installed in jioussyfamilytree. Signed-in charts autosave through grove_chart. Guest changes disappear on reload. See [launch status](../GROVE_STATUS.md) for live login verification and remaining checks.
 
 ## Product decisions
 
 - First release serves a family organizer and relatives. One account can own several private trees and view others. Start with one free plan, no card and no payment processor. Trial limits are 3 owned trees, 1,000 people per tree, 6 parent links per child and 25 invitation records per tree including expired ones. Revoke expired invitations to reuse slots. Review these assumptions after the pilot.
 - A focused three-generation view keeps a phone legible. Select a relative to move through the family. Arabic and English names use automatic text direction. Before a broader release add a full Arabic interface with mirrored navigation, disambiguation for identical names, keyboard focus restoration after edits and a zoomable overview.
-- An invitation grants access to **everyone** in the tree. The owner shares the app URL directly. The pending invitation exposes the tree title to the recipient and expires after seven days. Acceptance binds access to the verified account ID. Revocation stops new reads. Already received copies cannot be recalled. No public URLs, email delivery, branch privacy or collaborative writes in this pilot.
-- Before expanding beyond parent relationships, model partnerships separately and add relationship types for adoptive, biological and other families. Avoid inferring a marriage from shared children. Introduce editor proposals with owner review and revision history before allowing shared writes.
+- An invitation grants access to **everyone** in the tree. The owner shares the app URL directly. The pending invitation exposes the tree title to the recipient and expires after seven days. Acceptance binds access to the verified account ID. Revocation stops new reads. Already received copies cannot be recalled. Only the owner can publish edits. Contributors can propose additions and name corrections in interactive trees. Viewer remains the default.
+- Before expanding beyond parent relationships, model partnerships separately and add relationship types for adoptive, biological and other families. Avoid inferring a marriage from shared children. Recent decisions are visible to the owner and the respective contributor. They are not a full version history.
 
 ## Why a separate deployment
 

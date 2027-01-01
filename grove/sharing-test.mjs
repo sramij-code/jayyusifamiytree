@@ -5,7 +5,9 @@ import { url } from "./config.js";
 const browser = await chromium.launch({ executablePath: process.env.CHROME });
 const site = "https://grove.test/preview/";
 async function account(i) {
-  const page = await browser.newPage();
+  const page = await browser.newPage({
+    viewport: { width: Number(process.env.WIDTH) || 1280, height: 840 },
+  });
   page.setDefaultTimeout(4500);
   await page.route("**/*", async (route) => {
     const req = route.request(),
@@ -40,22 +42,29 @@ async function account(i) {
     const p = req.postDataJSON();
     try {
       await login(i);
-      const result = u.pathname.endsWith("/grove_manage")
+      const result = u.pathname.endsWith("/grove_family")
         ? (
-            await db.query("select public.grove_manage($1,$2) as data", [
+            await db.query("select public.grove_family($1,$2) as data", [
               p.action,
-              JSON.stringify(p.payload),
+              p.payload,
             ])
           ).rows[0].data
-        : p.action
-          ? await call(p.action, p.payload)
-          : (
-              await db.query("select public.grove_chart($1,$2,$3) as data", [
-                p.tree_id_arg,
-                p.expected ?? null,
-                p.doc ?? null,
+        : u.pathname.endsWith("/grove_manage")
+          ? (
+              await db.query("select public.grove_manage($1,$2) as data", [
+                p.action,
+                JSON.stringify(p.payload),
               ])
-            ).rows[0].data;
+            ).rows[0].data
+          : p.action
+            ? await call(p.action, p.payload)
+            : (
+                await db.query("select public.grove_chart($1,$2,$3) as data", [
+                  p.tree_id_arg,
+                  p.expected ?? null,
+                  p.doc ?? null,
+                ])
+              ).rows[0].data;
       return route.fulfill({ json: result });
     } catch (e) {
       return route.fulfill({
@@ -95,8 +104,46 @@ try {
   await a.getByText("Revoke").waitFor({ state: "detached" });
   await b.reload();
   await b.getByText(/Unable to open tree/).waitFor();
+  await a.getByLabel("Google email").fill("b@example.org");
+  await a.locator("select[name=role]").selectOption("contributor");
+  await a.getByText("Invite", { exact: true }).click();
+  await a.getByText(/Contributor · Pending/).waitFor();
+  await b.goto(site);
+  await b.getByText(/Accept invitation/).click();
+  await b.getByText("Open interactive tree").click();
+  await b.locator(".node-group").first().click();
+  await b.locator("#suggest").click();
+  await b.locator("#suggestion select[name=kind]").selectOption("rename");
+  await b.locator("#suggestion input[name=name]").fill("Corrected");
+  await b.getByText("Send for review").click();
+  await b.getByText("Sent for owner review").waitFor();
+  await b.locator("#library").click();
+  await b.getByText("My suggestions (1)").waitFor();
+  await a.getByText("Refresh", { exact: true }).click();
+  await a.getByText("Review suggestions (1)").waitFor();
+  await a.getByText("Approve", { exact: true }).click();
+  await a.getByText("Approved and added to the tree.").waitFor();
+  await b.getByText("Refresh", { exact: true }).click();
+  await b.getByText("Recent decisions").click();
+  await b.getByText("Approved", { exact: true }).waitFor();
+  await b.getByText("Open interactive tree").click();
+  await b.locator(".node-group").filter({ hasText: "Corrected" }).waitFor();
+  await b.locator(".node-group").filter({ hasText: "Corrected" }).click();
+  await b.locator("#suggest").click();
+  await b.locator("#suggestion select[name=kind]").selectOption("daughter");
+  await b.locator("#suggestion input[name=name]").fill("ليلى");
+  await b.getByText("Send for review").click();
+  await b.getByText("Sent for owner review").waitFor();
+  await a.getByText("Refresh", { exact: true }).click();
+  await a.getByText("Decline", { exact: true }).click();
+  await a.getByText("Suggestion declined.").waitFor();
+  await b.reload();
+  await b.locator(".node-group").nth(1).waitFor();
+  assert.equal(await b.locator(".node-group").count(), 2);
   await checkLibrary(a);
-  console.log("Owner save, reload, invite, viewer read and revocation passed");
+  console.log(
+    "Owner save, reload, invite, viewer read, revocation and contributor review passed",
+  );
 } finally {
   await browser.close();
   await db.close();

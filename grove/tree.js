@@ -111,6 +111,13 @@ if (cloud) {
       familyData.people = documentData.people;
       familyData.partnerships = documentData.partnerships;
       start(true);
+      if (cloud.contributor) enableSuggestions();
+      const focus = new URLSearchParams(location.search).get("focus");
+      if (focus && Object.hasOwn(state.people, focus)) {
+        state.selectedNodeId = focus;
+        showNodePanel(focus);
+        requestAnimationFrame(() => centerOnNode(focus));
+      }
     } else if (owner) firstAncestor();
     else byId("sync").textContent = "No people added yet";
   });
@@ -132,4 +139,78 @@ else {
     { id: "pp4", partners: ["p6", null], children: ["p9"] },
   ];
   start(true);
+}
+
+function enableSuggestions() {
+  const button = document.createElement("button");
+  button.id = "suggest";
+  button.textContent = "Suggest change";
+  button.className = "panel-btn";
+  button.dir = "ltr";
+  byId("panel-divider").after(button);
+  button.onclick = () => {
+    const target = state.selectedNodeId;
+    const person = state.people[target];
+    if (!person) return;
+    const dialog = document.createElement("dialog");
+    dialog.id = "suggestion";
+    dialog.dir = "ltr";
+    dialog.setAttribute("aria-labelledby", "suggest-title");
+    dialog.innerHTML = `<form>
+  <h2 id="suggest-title">Suggest a change</h2>
+  <p>For <bdi></bdi> · Only the owner can approve changes.</p>
+  <label>Change<select name="kind">
+  <option value="son">Add son</option><option value="daughter">Add daughter</option>
+  <option value="rename">Correct name</option></select></label>
+  <label>Other parent<select name="pair" required></select></label>
+  <label>Name<input dir="auto" required maxlength="100" name="name"></label>
+  <label>Note for the owner (optional)<input dir="auto" maxlength="300" name="note"></label>
+  <p role="alert"></p><button type="button">Cancel</button> <button type="submit">Send for review</button></form>`;
+    document.body.append(dialog);
+    dialog.querySelector("bdi").textContent = person.name;
+    const form = dialog.querySelector("form");
+    const { kind, pair } = form.elements;
+    if (person.gender === "male") kind.add(new Option("Add wife", "wife"));
+    let unknown = false;
+    for (const pp of state.partnerships) {
+      if (!pp.partners.includes(target)) continue;
+      const other = pp.partners.find((x) => x && x !== target);
+      if (!other) unknown = true;
+      pair.add(new Option(other ? state.people[other].name : "Unknown", pp.id));
+    }
+    if (person.gender === "male" && !unknown)
+      pair.add(new Option("Unknown", "none"));
+    if (pair.length > 1)
+      pair.add(new Option("Choose a parent", "", true, true), 0);
+    if (!pair.length) kind.value = "rename";
+    kind.onchange = () => {
+      pair.disabled = pair.parentElement.hidden = ["rename", "wife"].includes(
+        kind.value,
+      );
+    };
+    kind.onchange();
+    const [cancel, send] = form.querySelectorAll("button");
+    cancel.onclick = () => dialog.close();
+    dialog.onclose = () => dialog.remove();
+    dialog.onkeydown = (e) => e.stopPropagation();
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      if (send.disabled) return;
+      const payload = Object.fromEntries(new FormData(form));
+      if (payload.pair === "none") delete payload.pair;
+      cancel.disabled = send.disabled = true;
+      dialog.oncancel = (e) => e.preventDefault();
+      try {
+        await cloud.suggest({ ...payload, target });
+        dialog.close();
+        hideNodePanel();
+        byId("sync").textContent = "Sent for owner review";
+      } catch (error) {
+        dialog.querySelector("[role=alert]").textContent = error.message;
+        cancel.disabled = send.disabled = false;
+        dialog.oncancel = null;
+      }
+    };
+    dialog.showModal();
+  };
 }

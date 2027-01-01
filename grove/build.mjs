@@ -29,18 +29,20 @@ await build({
     GROVE_KEY: JSON.stringify(live ? publishable : ""),
   },
 });
-const html = readFileSync("index.html", "utf8").replace(
-  /"(app\.js|style\.css)"/g,
-  (_, file) => {
-    const version = createHash("sha256")
-      .update(readFileSync("dist/" + file))
-      .digest("hex")
-      .slice(0, 12);
-    return `"${file}?v=${version}"`;
-  },
-);
-writeFileSync("dist/index.html", html);
 await import("./viewer-build.mjs");
+for (const page of ["dist/index.html", "dist/tree.html"]) {
+  const html = readFileSync(page, "utf8").replace(
+    /"(app\.js|style\.css|cloud\.js|tree\.js)"/g,
+    (_, file) => {
+      const version = createHash("sha256")
+        .update(readFileSync("dist/" + file))
+        .digest("hex")
+        .slice(0, 12);
+      return `"${file}?v=${version}"`;
+    },
+  );
+  writeFileSync(page, html);
+}
 writeFileSync(
   "dist/_headers",
   `/*

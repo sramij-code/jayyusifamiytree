@@ -1,0 +1,160 @@
+-- Apply once after chart.sql. Only accepted invitations confer access.
+begin;
+alter table grove.access add column contributor boolean not null default false;
+create table grove.suggestions (
+ id uuid primary key default gen_random_uuid(),
+ tree_id uuid not null,
+ email text not null,
+ foreign key(tree_id,email) references grove.access on delete cascade,
+ created timestamptz not null default now(),
+ status text not null default 'Pending' check(status in ('Pending','Approved','Declined')),
+ kind text not null check(kind in ('rename','son','daughter','wife')),
+ label text not null check(length(label) between 1 and 100),
+ note text not null check(length(note)<=300),
+ target text not null,
+ original jsonb not null,
+ pair_id text,
+ parents jsonb,
+ other_name text
+);
+create index on grove.suggestions(tree_id,email,status);
+alter table grove.suggestions enable row level security;
+revoke all on grove.suggestions from public,anon,authenticated;
+
+create function public.grove_family(action text,payload jsonb)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+ tid uuid:=(payload->>'tree')::uuid;
+ me uuid:=auth.uid();
+ addr text;
+ info jsonb;
+ mine boolean;
+ rev int;
+ s grove.suggestions;
+ doc jsonb;
+ pair jsonb;
+ idx int;
+ new_id text;
+ who jsonb;
+ partner text;
+begin
+ if action='list' then
+  info:=public.grove_api('list');
+  select lower(email) into addr from auth.users where id=me;
+  return coalesce((select jsonb_agg(t || jsonb_build_object(
+   'contributor',exists(select from grove.access a where a.tree_id=(t->>'id')::uuid and a.contributor
+    and (a.viewer=me or (a.viewer is null and a.email=addr and a.expires>now()))),
+   'pending',case when t->>'role'='owner' then (select count(*) from grove.suggestions q
+     where q.tree_id=(t->>'id')::uuid and q.status='Pending') else 0 end) order by t->>'title')
+   from jsonb_array_elements(info) t),'[]');
+ end if;
+ if action='invite' then
+  info:=public.grove_api('invite',payload);
+  if payload->>'role'='contributor' then
+   if exists(select from grove.people where tree_id=tid) then raise exception 'Interactive trees only'; end if;
+   update grove.access set contributor=true where tree_id=tid and email=lower(trim(payload->>'email'));
+  end if;
+  return info;
+ end if;
+ if action in ('suggest','approve','decline','withdraw') then
+  perform from grove.trees t where t.id=tid and (t.owner_id=me or exists
+   (select from grove.access a where a.tree_id=t.id and a.viewer=me and a.contributor)) for update;
+  if not found then raise exception 'Access denied'; end if;
+ end if;
+ if action='open' then
+  info:=public.grove_chart(tid);
+  return info || jsonb_build_object('contributor',exists(select from grove.access
+    where tree_id=tid and viewer=me and contributor));
+ end if;
+ info:=public.grove_api('read',jsonb_build_object('tree',tid));
+ mine:=(info->>'owner')::boolean;
+ rev:=(info->>'revision')::int;
+ select email into addr from grove.access where tree_id=tid and viewer=me and contributor;
+ if action='read' then
+  return info || jsonb_build_object('contributor',addr is not null,
+   'shares',case when mine then coalesce((select jsonb_agg(jsonb_build_object(
+    'email',email,'role',case when contributor then 'Contributor' else 'Viewer' end,
+    'status',case when viewer is not null then 'Accepted' when expires<=now() then 'Expired' else 'Pending' end)
+    order by email) from grove.access where tree_id=tid),'[]') else '[]'::jsonb end,
+   'suggestions',coalesce((select jsonb_agg(jsonb_build_object(
+    'id',q.id,'email',q.email,'kind',q.kind,'name',q.label,'note',q.note,
+    'person',q.target,'target',q.original->>'name','other',q.other_name,'status',q.status)
+    order by (q.status='Pending') desc,q.created desc) from grove.suggestions q
+    where q.tree_id=tid and (mine or q.email=addr)),'[]'));
+ end if;
+ select document into doc from grove.charts where tree_id=tid;
+ if action='suggest' then
+  if addr is null or mine then raise exception 'Contributor invitation required'; end if;
+  if rev is distinct from (payload->>'revision')::int then raise exception 'Tree changed. Reload and check the person.'; end if;
+  if (select count(*) from grove.suggestions where tree_id=tid and status='Pending' and email=addr)>=10
+   or (select count(*) from grove.suggestions where tree_id=tid and status='Pending')>=50
+   then raise exception 'Please wait for the owner to review pending suggestions'; end if;
+  s.target:=payload->>'target'; s.kind:=payload->>'kind'; s.label:=trim(payload->>'name');
+  s.note:=trim(coalesce(payload->>'note',''));
+  s.pair_id:=nullif(payload->>'pair','');
+  s.original:=doc->'people'->s.target;
+  if s.kind is null or s.kind not in ('rename','son','daughter','wife')
+    or s.label is null or length(s.label) not between 1 and 100 or length(s.note)>300
+    or (s.kind='rename' and s.label=s.original->>'name') then raise exception 'Check the suggested change'; end if;
+ elsif action in ('approve','decline','withdraw') then
+  select * into s from grove.suggestions where id=(payload->>'suggestion')::uuid
+    and tree_id=tid and status='Pending' for update;
+  if not found then raise exception 'Suggestion unavailable. Refresh this page.'; end if;
+  if action='withdraw' and s.email=addr then
+   delete from grove.suggestions where id=s.id;
+   return to_jsonb(tid);
+  end if;
+  if not mine or action='withdraw' then raise exception 'Access denied'; end if;
+  if rev is distinct from (payload->>'revision')::int then raise exception 'Tree changed. Refresh before reviewing.'; end if;
+  if action='decline' then
+   update grove.suggestions set status='Declined' where id=s.id;
+   return to_jsonb(tid);
+  end if;
+ else raise exception 'Unknown operation';
+ end if;
+ who:=doc->'people'->s.target;
+ if who is null or who is distinct from s.original then raise exception 'Person changed. Request a new suggestion.'; end if;
+ if s.kind in ('son','daughter') and s.pair_id is not null then
+  select value,ordinality-1 into pair,idx from jsonb_array_elements(doc->'partnerships') with ordinality
+    where value->>'id'=s.pair_id and (value->'partners') ? s.target;
+  if pair is null or (action='approve' and pair->'partners' is distinct from s.parents)
+    then raise exception 'Parents changed. Check the family branch.'; end if;
+  partner:=case when pair#>>'{partners,0}'=s.target then pair#>>'{partners,1}' else pair#>>'{partners,0}' end;
+  if action='approve' and (doc->'people'->partner->>'name') is distinct from s.other_name
+    then raise exception 'Parent changed. Request a new suggestion.'; end if;
+ elsif s.pair_id is not null or (s.kind<>'rename' and who->>'gender'<>'male') then
+  raise exception 'Check the relationship';
+ end if;
+ if action='suggest' then
+  if exists(select from grove.suggestions q where q.tree_id=tid and q.target=s.target and q.kind=s.kind
+    and q.label=s.label and q.pair_id is not distinct from s.pair_id and q.status='Pending' and q.email=addr)
+    then raise exception 'You already sent this suggestion'; end if;
+  delete from grove.suggestions where id in (select id from grove.suggestions where tree_id=tid
+    and email=addr and status<>'Pending' order by created desc offset 20);
+  insert into grove.suggestions(tree_id,email,kind,label,note,target,original,pair_id,parents,other_name)
+   values(tid,addr,s.kind,s.label,s.note,s.target,who,s.pair_id,pair->'partners',doc->'people'->partner->>'name');
+  return to_jsonb(tid);
+ end if;
+ -- Only owner approval reaches this point. Apply one operation to the latest chart.
+ if s.kind='rename' then
+  doc:=jsonb_set(doc,array['people',s.target,'name'],to_jsonb(s.label));
+ else
+  new_id:='p'||replace(gen_random_uuid()::text,'-','');
+  doc:=jsonb_set(doc,array['people',new_id],jsonb_build_object('id',new_id,'name',s.label,
+   'gender',case when s.kind='son' then 'male' else 'female' end,
+   'generation',(who->>'generation')::int+case when s.kind='wife' then 0 else 1 end));
+  if pair is not null then
+   doc:=jsonb_set(doc,array['partnerships',idx::text,'children'],(pair->'children')||to_jsonb(new_id));
+  else
+   doc:=jsonb_set(doc,'{partnerships}',(doc->'partnerships')||jsonb_build_object(
+    'id','p'||new_id,'partners',jsonb_build_array(s.target,case when s.kind='wife' then new_id end),
+    'children',case when s.kind='wife' then '[]'::jsonb else jsonb_build_array(new_id) end));
+  end if;
+ end if;
+ perform public.grove_chart(tid,rev,doc);
+ update grove.suggestions set status='Approved' where id=s.id;
+ return to_jsonb(tid);
+end $$;
+revoke all on function public.grove_family(text,jsonb) from public,anon,authenticated;
+grant execute on function public.grove_family(text,jsonb) to authenticated;
+commit;

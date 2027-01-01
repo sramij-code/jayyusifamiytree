@@ -10,7 +10,7 @@
 | Connect the interactive editor | Deployed. New signed-in trees open directly in the chart. Existing populated list trees keep their list editor. |
 | Save and reopen | Deployed. Owner edits and undo actions autosave. Revision checks reject stale saves. The chart preserves partnerships, children and generations. |
 | Verify sharing | Passed with two simulated accounts and local Postgres. A live test with two authorized Google accounts is still pending. |
-| Deploy | GitHub Pages built commit `71e1e88` under `preview/`. Mobile and desktop checks passed on the live preview. |
+| Deploy | GitHub Pages serves Grove under `preview/`. Mobile and desktop checks passed on the live preview. |
 
 ## Google status and remaining verification
 
@@ -34,7 +34,7 @@ Grove is the working name for a service where people can build private family tr
 ## What we built
 
 - **Interactive preview.** Both starting a tree and exploring a sample use the original chart engine. It supports Arabic and English search, zoom, pan, branch expansion, adding relatives, renaming, deletion and undo.
-- **Account workflow.** The app has Google sign-in through Supabase with PKCE, session restoration and sign-out. The library manages access and the interactive chart saves through the database API. Owners can create trees and invite read-only viewers by Google email. Owners share the site link manually. Invitations expire after seven days, and owners can revoke access.
+- **Account workflow.** The app has Google sign-in through Supabase with PKCE, session restoration and sign-out. The library manages access and the interactive chart saves through the database API. Owners can create trees and invite viewers and contributors by Google email. Owners share the site link manually. Invitations expire after seven days, and owners can revoke access.
 - **Pilot limits.** The database allows three owned trees per account, 1,000 people per tree and 25 invitation records per tree. These are Grove product choices. Expired invitations count until revoked.
 - **Deployment.** The default build creates a temporary demo. The production build uses the approved shared project and its public browser key. No Google client secret belongs in the repository.
 
@@ -59,3 +59,14 @@ GitHub Pages serves the committed preview directory. Copy the production build t
 [manage.sql](grove/manage.sql) was applied once after chart.sql. Anonymous calls to grove_manage returned HTTP 401. My trees shows up to three owned trees per free account. Shared trees appear separately and use no slots. Only owners can rename, duplicate or permanently delete. Copies include saved people and relationships and start private. Deletion requires typing the exact title and removes viewer access. There is no undo.
 
 Run `npm run browser` after building to exercise the controls with temporary data on mobile and desktop. Database tests use isolated records for deletion, stale revisions, limits and access checks.
+
+## Invited contributions
+
+The [family migration](grove/family.sql) was applied once on the shared project. Anonymous requests to grove_family returned HTTP 401. Existing invitations remain read-only.
+
+1. In My trees choose Open & manage, or use Tree & sharing from the chart. Enter a Google email, select Contributor and click Invite. Copy and send the Grove link manually. For an existing viewer, revoke and invite again with the new role.
+2. The relative signs in and accepts within seven days. Contributors see the whole tree. Select a person, choose Suggest change and send a correction or a new son, daughter or wife for review. Pick the other parent when prompted. The relative can withdraw pending suggestions and see their own recent decisions.
+3. The owner sees a pending count in My trees. Open the review section and refresh for new submissions. Check the note and person before approving or declining. Approval applies one change to the current chart. A changed target or parent can require a new suggestion. Decline the stale entry and ask the contributor to resubmit.
+4. Revocation clears that recipient’s pending suggestions and decision history. Approved edits remain. Copies start private with no review queue.
+
+The limits are 10 pending per contributor and 50 per tree. The feature applies to interactive trees. Older list trees support viewers only. Tests use local Postgres and two simulated Google accounts. Live verification with two different Google accounts is still pending.

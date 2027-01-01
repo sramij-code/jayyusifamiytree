@@ -19,7 +19,11 @@ async function api(action, payload = {}) {
   const r = await db.rpc(
     ["delete_tree", "rename_tree", "duplicate_tree"].includes(action)
       ? "grove_manage"
-      : "grove_api",
+      : ["list", "read", "invite", "approve", "decline", "withdraw"].includes(
+            action,
+          )
+        ? "grove_family"
+        : "grove_api",
     { action, payload },
   );
   if (stamp !== epoch) throw Error("Session changed");
@@ -79,12 +83,13 @@ async function home(id) {
   <div class="tree-grid">${mine
     .map(
       (t) => `<section class="tree-card"><h3 dir="auto">${esc(t.title)}</h3>
+  ${t.pending ? `<small>${t.pending} to review</small>` : ""}
   ${button("open", "Open & manage", t.id, "primary")}
   <div>${button("rename_tree", "Rename", t.id)} ${full ? "<button disabled>Duplicate</button>" : button("duplicate_tree", "Duplicate", t.id)} ${button("delete_tree", "Delete", t.id, "danger")}</div></section>`,
     )
     .join("")}</div>
   <section>${full ? "You’ve reached the free limit. Remove a tree to create or duplicate another." : form("create", "New tree name", "Create tree")}</section>
-  ${shared.length ? `<h3>Shared with me</h3><div class="cards">${shared.map((t) => button(t.role === "invited" ? "accept" : "open", t.title + " · " + (t.role === "invited" ? "Accept invitation" : "View only"), t.id)).join("")}</div>` : ""}
+  ${shared.length ? `<h3>Shared with me</h3><div class="cards">${shared.map((t) => button(t.role === "invited" ? "accept" : "open", t.title + " · " + (t.contributor ? "Contributor" : "View only") + (t.role === "invited" ? " · Accept invitation" : ""), t.id)).join("")}</div>` : ""}
   <p id="notice" role="status"></p>`;
 }
 async function manage(action, id) {
@@ -155,38 +160,52 @@ async function manage(action, id) {
   dialog.showModal();
   input.select();
 }
+function suggestions() {
+  const { suggestions: items, owner } = data;
+  const pending = items.filter((x) => x.status === "Pending");
+  function card(x) {
+    const target = `<bdi>${esc(x.target)}</bdi>`;
+    const name = `<bdi>${esc(x.name)}</bdi>`;
+    const change =
+      x.kind === "rename"
+        ? `Rename ${target} to ${name}`
+        : `Add ${name} as ${x.kind} of ${target}${x.other ? " and <bdi>" + esc(x.other) + "</bdi>" : ""}`;
+    return `<div class="change"><small>${x.status}${owner ? " · " + esc(x.email) : ""}</small>
+   <h3>${change}</h3>${x.note ? "<p dir='auto'>" + esc(x.note) + "</p>" : ""}
+   ${
+     x.status !== "Pending"
+       ? ""
+       : owner
+         ? `<div class="cards">${button("approve", "Approve", x.id, "primary")} ${button("decline", "Decline", x.id)} <a href="tree.html?tree=${encodeURIComponent(tree.id)}&focus=${encodeURIComponent(x.person)}" target="_blank" rel="noopener">View person ↗</a></div>`
+         : button("withdraw", "Withdraw", x.id)
+   }</div>`;
+  }
+  const history = items.filter((x) => x.status !== "Pending");
+  return `<section class="review"><div class="cards"><h3>${owner ? "Review suggestions" : "My suggestions"} (${pending.length})</h3>${button("open", "Refresh", tree.id)}</div>
+ <p>${owner ? "Approval updates the tree for everyone. Refresh to check for new suggestions." : "Select a person in the interactive tree and choose Suggest change. You can have up to 10 pending suggestions. The owner reviews each suggestion before it appears."}</p>
+ ${pending.map(card).join("")}
+ ${history.length ? `<details><summary>Recent decisions</summary>${history.map(card).join("")}</details>` : ""}</section>`;
+}
+function sharing(shares) {
+  const link = new URL("./", location.href).href;
+  return `<section class="sharing"><h3>Share with family</h3>
+ <p>Everyone invited can see the entire tree. Contributors can suggest changes. Only you can publish them.</p>
+ <form data-act="invite"><label>Google email<input name="email" type="email" maxlength="254" required></label>
+ <label>Access<select name="role"><option value="viewer">Viewer</option><option value="contributor">Contributor</option></select></label>
+ <button class="primary">Invite</button></form>
+ <p>Send this link yourself. Grove doesn’t email invitations. Your relative has seven days to sign in with the invited Google account and accept.</p>
+ <div class="cards"><a href="${esc(link)}">${esc(link)}</a> ${button("copy", "Copy link")}</div>
+ ${shares.map((x) => `<div class="change cards"><span>${esc(x.email)} · ${x.role} · ${x.status}</span> ${button("revoke", "Revoke", x.email)}</div>`).join("")}</section>`;
+}
 function render() {
   const { owner, people, links, shares } = data;
   if (!people.length) {
-    main.innerHTML =
-      button("home", "← All trees") +
-      '<h1 dir="auto">' +
-      esc(tree.title) +
-      "</h1><p>" +
-      (owner
-        ? "Private tree · You control access"
-        : "Shared with you · View only") +
-      "</p>" +
-      button("chart", "Open interactive tree", tree.id, "primary") +
-      (owner
-        ? "<section><h2>Share with family</h2><p>Viewers can see everyone in the tree. Invite their Google email and send them this link yourself. Invitations expire after seven days.</p><p>" +
-          esc(new URL("./", location.href).href) +
-          "</p>" +
-          form("invite", "Google email", "Invite", "email") +
-          shares
-            .map(
-              (x) =>
-                "<p>" +
-                esc(x.email) +
-                " · " +
-                x.status +
-                " " +
-                button("revoke", "Revoke", x.email) +
-                "</p>",
-            )
-            .join("") +
-          "</section>"
-        : "");
+    main.innerHTML = `${button("home", "← All trees")}
+    <h1 dir="auto">${esc(tree.title)}</h1>
+    <p>${owner ? "Owner · You control access" : data.contributor ? "Contributor · Owner approval required" : "Shared with you · View only"}</p>
+    ${button("chart", "Open interactive tree", tree.id, "primary")}
+    <p id="notice" role="status"></p>
+    ${owner || data.contributor ? suggestions() : ""}${owner ? sharing(shares) : ""}`;
     return;
   }
   const person = people.find((x) => x.id === selected) || people[0];
@@ -224,6 +243,11 @@ async function run(a, v, p = {}) {
   busy = true;
   $("error").textContent = "";
   try {
+    if (a === "copy") {
+      await navigator.clipboard.writeText(new URL("./", location.href).href);
+      $("notice").textContent = "Link copied.";
+      return;
+    }
     if (a === "chart")
       return location.assign("tree.html?tree=" + encodeURIComponent(v));
     if (a === "login") {
@@ -270,7 +294,19 @@ async function run(a, v, p = {}) {
       ...p,
     };
     if (a === "accept") args.tree = v;
-    if (a === "revoke") args.email = v;
+    if (["approve", "decline", "withdraw"].includes(a)) args.suggestion = v;
+    if (a === "revoke") {
+      if (
+        data.shares.find((x) => x.email === v)?.role === "Contributor" &&
+        !confirm(
+          "Remove access for " +
+            v +
+            " and clear their suggestions? Approved changes will stay in the tree.",
+        )
+      )
+        return;
+      args.email = v;
+    }
     if (a === "unlink") args.other = v;
     if (a === "parent" || a === "detach") {
       args.person = v || p.other;
@@ -281,6 +317,15 @@ async function run(a, v, p = {}) {
     if (a === "create")
       return location.assign("tree.html?tree=" + encodeURIComponent(id));
     await home(id);
+    if ($("notice"))
+      $("notice").textContent =
+        {
+          invite: "Invitation ready. Send the link to your relative.",
+          approve: "Approved and added to the tree.",
+          decline: "Suggestion declined.",
+          withdraw: "Suggestion withdrawn.",
+          revoke: "Access removed.",
+        }[a] || "";
   } catch (e) {
     $("error").textContent = e.message;
     if (!data && user)

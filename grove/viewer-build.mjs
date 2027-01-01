@@ -41,6 +41,18 @@ html += `
 <span id="sync" role="status">Preview · Reload clears edits</span><button class="pb-btn" id="retry" hidden>Retry save</button>
 <button class="pb-btn" id="undo" disabled>Undo</button>
 </div>
+<style>
+#suggest {background:#154e41;color:white}
+#suggestion {margin:auto;padding:22px;border:0;border-radius:18px;width:min(94vw,410px);color:#193c35;background:#fffefa;font:16px/1.5 system-ui;overflow-wrap:anywhere}
+#suggestion::backdrop {background:#102c2870}
+#suggestion h2 {font:26px Georgia,serif}
+#suggestion p {margin:10px 0}
+#suggestion label:not([hidden]) {display:block;margin-top:12px}
+#suggestion input,#suggestion select,#suggestion button {font:inherit;padding:10px;border:1px solid #ccd5ca;border-radius:10px;color:inherit;background:white}
+#suggestion input,#suggestion select {width:100%;display:block}
+#suggestion button[type=submit] {background:#154e41;color:white}
+#suggestion [role=alert] {color:#932e21}
+</style>
 <dialog id="start" dir="ltr" style="margin:auto;padding:24px;border:0;border-radius:16px;max-width:94vw">
 <form id="first"><label>First ancestor · اسم الجد<br><input id="ancestor" required maxlength="80" dir="auto" autofocus style="font-size:16px;padding:10px;margin:12px 0"></label>
 <br><button style="padding:10px">Start tree</button> <a href="./index.html">Cancel</a></form>

@@ -31,6 +31,8 @@ if (tid) {
   });
   const rpc = (payload = {}) =>
     db.rpc("grove_chart", { tree_id_arg: tid, ...payload });
+  const family = (action, payload = {}) =>
+    db.rpc("grove_family", { action, payload: { ...payload, tree: tid } });
   async function flush() {
     if (saving || !pending || stopped) return;
     saving = true;
@@ -62,6 +64,17 @@ if (tid) {
   retry.onclick = flush;
   window.groveCloud = {
     owner: false,
+    async suggest(payload) {
+      if (!this.contributor || stopped)
+        throw Error("Contributor access required");
+      const { error } = await family("suggest", { ...payload, revision });
+      if (error)
+        throw Error(
+          error.code === "P0001"
+            ? error.message
+            : "Unable to send. Check your connection.",
+        );
+    },
     save(doc) {
       if (this.owner && !stopped) {
         pending = structuredClone(doc);
@@ -84,19 +97,33 @@ if (tid) {
         } = await db.auth.getSession();
         if (!session) return leave();
         userId = session.user.id;
-        const { data, error } = await rpc();
+        const { data, error } = await family("open");
         if (error) throw error;
         if (stopped) return;
         revision = data.revision;
         this.owner = data.owner;
-        message(data.owner ? "Saved" : "View only");
+        this.contributor = data.contributor;
+        message(
+          data.owner
+            ? "Saved"
+            : data.contributor
+              ? "Select a person to suggest changes"
+              : "View only",
+        );
         ready(data.document, data.owner);
         if (!data.owner) {
           const refresh = async () => {
             if (document.hidden || stopped) return;
-            const { data, error } = await rpc();
+            const { data, error } = await family("open");
             if (error) return leave();
-            if (data.revision !== revision) location.reload();
+            if (
+              data.revision !== revision ||
+              data.contributor !== this.contributor
+            ) {
+              if (document.querySelector("#suggestion[open]"))
+                message("Tree changed · Reload before sending");
+              else location.reload();
+            }
           };
           document.addEventListener("visibilitychange", refresh);
           setInterval(refresh, 60000);

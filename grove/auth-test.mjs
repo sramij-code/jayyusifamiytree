@@ -70,7 +70,7 @@ try {
         },
       });
     }
-    if (u.pathname === "/rest/v1/rpc/grove_api") {
+    if (u.pathname === "/rest/v1/rpc/grove_family") {
       assert.equal(request.headers().authorization, "Bearer test-token");
       assert.equal(request.postDataJSON().action, "list");
       reads++;

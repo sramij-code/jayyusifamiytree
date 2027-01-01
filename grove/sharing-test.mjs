@@ -389,6 +389,30 @@ async function checkCollaboration(owner, b) {
   for (const p of [owner, b, c]) {
     await p.locator(".node-group").filter({ hasText: "Heba" }).waitFor();
     assert.equal(await p.locator(".node-group").count(), 3);
+    const spouse = p.locator(".node-group").filter({ hasText: "Heba" });
+    const label = (await spouse.locator(".node-sub-text").textContent()).split(
+      " · ",
+    )[0];
+    assert.match(label, /^p[a-f0-9]{8}$/);
+    const fullId = await spouse.evaluate((el) => el.__data__.id);
+    assert.match(fullId, /^p[a-f0-9]{32}$/);
+    for (const id of [label, fullId]) {
+      await p.locator("#search-input").fill(id + " ");
+      const result = p
+        .locator(".search-result-item")
+        .filter({ hasText: "Heba" });
+      await result.waitFor({ state: "attached" });
+      assert.equal(await result.locator(".result-gen").textContent(), label);
+    }
+    await p.locator("#search-input").fill("");
+    const labels = await p.evaluate(() => [
+      ...grovePersonLabels({
+        p12345678: {},
+        p12345678aaa: {},
+        p12345678bbb: {},
+      }).values(),
+    ]);
+    assert.deepEqual(labels, ["p12345678", "p12345678-2", "p12345678-3"]);
     assert.ok(
       await p
         .locator("#review-link")

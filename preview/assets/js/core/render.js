@@ -76,6 +76,7 @@ function styleGenPill(sel) {
 }
 
 function renderNodes(layout, animate) {
+  const personLabels = grovePersonLabels(state.people);
   const nodesLayer = d3.select('#nodes-layer');
   const visibleIds = [...state.visibleNodes].filter(id => state.people[id] && layout[id]);
 
@@ -167,7 +168,7 @@ function renderNodes(layout, animate) {
     .attr('font-size', '9px')
     .attr('fill', '#9575c4')
     .attr('pointer-events', 'none')
-    .text(d => `${d.id} · G${d.person.generation} · ${d.person.gender === 'male' ? '♂' : '♀'}`);
+    .text(d => `${personLabels.get(d.id)} · G${d.person.generation} · ${d.person.gender === 'male' ? '♂' : '♀'}`);
 
   entered.append('text')
     .attr('class', 'expand-indicator')
@@ -218,7 +219,7 @@ function renderNodes(layout, animate) {
     .call(setNodeLabel);
 
   allGroups.select('.node-sub-text')
-    .text(d => `${d.id} · G${d.person.generation} · ${d.person.gender === 'male' ? '♂' : '♀'}`);
+    .text(d => `${personLabels.get(d.id)} · G${d.person.generation} · ${d.person.gender === 'male' ? '♂' : '♀'}`);
 
   allGroups.select('.expand-indicator')
     .text(d => hasHiddenRelatives(d.id) ? '+' : '');

@@ -1,6 +1,24 @@
 // Only an authenticated URL with a tree ID connects the chart to its cloud record.
 const cloud = window.groveCloud;
 const FTPropose = { isOn: () => !cloud || cloud.owner };
+// Display only. Keep canonical keys on people, links, selection and saves.
+function grovePersonLabels(people) {
+  const labels = new Map();
+  const used = new Set(Object.keys(people));
+  for (const id of [...used].sort()) {
+    if (id.startsWith("pending-")) {
+      labels.set(id, "Pending");
+      continue;
+    }
+    const prefix = id.slice(0, 9);
+    let label = prefix;
+    for (let n = 2; label !== id && used.has(label); n++)
+      label = prefix + "-" + n;
+    labels.set(id, label);
+    used.add(label);
+  }
+  return labels;
+}
 function saveChart() {
   if (cloud?.owner)
     cloud.save({ people: state.people, partnerships: state.partnerships });

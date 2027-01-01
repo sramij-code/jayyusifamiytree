@@ -22,6 +22,39 @@ for (const name of ["state", "interactions"]) {
     readFileSync(path, "utf8").replaceAll("ftHomeNode", "grovePreviewHome"),
   );
 }
+// Keep these display changes scoped to Grove's copies of the shared viewer.
+for (const name of ["render", "search"]) {
+  const path = "dist/assets/js/core/" + name + ".js";
+  const source = readFileSync(path, "utf8");
+  const start =
+    name === "render"
+      ? "function renderNodes(layout, animate) {"
+      : "function renderSearchResults(query, container) {";
+  const output = source
+    .replace(
+      start,
+      start + "\n  const personLabels = grovePersonLabels(state.people);",
+    )
+    .replaceAll("${d.id} · G", "${personLabels.get(d.id)} · G")
+    .replace(
+      "idSpan.textContent = person.id;",
+      "idSpan.textContent = personLabels.get(person.id);",
+    )
+    .replace(
+      "return p.id.toLowerCase() === q;",
+      "return p.id.toLowerCase() === q || personLabels.get(p.id).toLowerCase() === q;",
+    )
+    .replace(
+      "if (p.id.toLowerCase().includes(q))",
+      "if (p.id.toLowerCase().includes(q) || personLabels.get(p.id).toLowerCase().includes(q))",
+    );
+  if (
+    !output.includes("const personLabels =") ||
+    !output.includes("personLabels.get(")
+  )
+    throw Error("Unexpected Grove viewer template: " + name);
+  writeFileSync(path, output);
+}
 // Track the selected person while the shared inline editor has focus.
 const editPath = "dist/assets/js/edit.js";
 writeFileSync(
@@ -56,6 +89,8 @@ html += `
 <style>
 .also-here:not([hidden]),#existing:not([hidden]) {display:block;background:#e6eee4;color:#154e41;border-radius:8px;padding:5px 9px;font:14px system-ui}
 #existing:not([hidden]) {background:#fff2d5;color:#714715}
+#search-results .result-gen {width:auto;min-width:9ch;direction:ltr;text-align:left}
+#search-results .result-main {flex-wrap:wrap;overflow-wrap:anywhere}
 #review-link {color:inherit;border:1px solid currentColor;border-radius:18px;padding:7px 11px;font:600 13px/1.3 system-ui;text-decoration:none}
 #review-link.waiting {background:#ffe5a4;color:#503809;border-color:#d6b362}
 #review-link:hover {text-decoration:underline}

@@ -63,6 +63,7 @@ function disambiguationDepths(hits) {
 }
 
 function renderSearchResults(query, container) {
+  const personLabels = grovePersonLabels(state.people);
   container.innerHTML = '';
   const all = Object.values(state.people);
 
@@ -82,9 +83,9 @@ function renderSearchResults(query, container) {
 
   const filtered = all.filter(p => {
     if (exactId) {
-      return p.id.toLowerCase() === q;
+      return p.id.toLowerCase() === q || personLabels.get(p.id).toLowerCase() === q;
     }
-    if (p.id.toLowerCase().includes(q)) return true;
+    if (p.id.toLowerCase().includes(q) || personLabels.get(p.id).toLowerCase().includes(q)) return true;
     // Matches Arabic as typed, Arabic loosely spelled (أسعد finds اسعد), or English.
     const hay = typeof searchableName === 'function'
       ? searchableName(p.name)
@@ -123,7 +124,7 @@ function renderSearchResults(query, container) {
     main.className = 'result-main';
     const idSpan = document.createElement('span');
     idSpan.className = 'result-gen';
-    idSpan.textContent = person.id;
+    idSpan.textContent = personLabels.get(person.id);
     const arSpan = document.createElement('span');
     arSpan.textContent = person.name;
     main.appendChild(idSpan);

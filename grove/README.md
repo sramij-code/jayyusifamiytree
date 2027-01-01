@@ -1,6 +1,6 @@
 # Grove | Private family trees
 
-Grove runs alongside the public Jayyusi viewer. Both database migrations are installed in jioussyfamilytree. Signed-in charts autosave through grove_chart. Guest changes disappear on reload. See [launch status](../GROVE_STATUS.md) for the current Google sign-in blocker.
+Grove runs alongside the public Jayyusi viewer. Both database migrations are installed in jioussyfamilytree. Signed-in charts autosave through grove_chart. Guest changes disappear on reload. See [launch status](../GROVE_STATUS.md) for live login verification and remaining checks.
 
 ## Product decisions
 

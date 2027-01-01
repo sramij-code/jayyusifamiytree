@@ -1,22 +1,24 @@
 # Grove project summary
 
-**The [interactive preview](https://sramij-code.github.io/jayyusifamiytree/preview/) is live. Google sign-in is still disabled.** Guests can explore and edit a temporary tree. Reloading clears guest edits. Real accounts cannot save or share until OAuth setup is complete.
+**[Grove](https://sramij-code.github.io/jayyusifamiytree/preview/) now supports Google sign-in.** A real owner account reached the private library and stayed signed in after a refresh. Guest edits remain temporary.
 
 ## Five launch steps
 
 | Step | Current state |
 | --- | --- |
-| Enable Google sign-in | Google Cloud project `grove-family-trees` created. Google requires a user-visible support email before branding can be completed. Supabase confirmed the exact preview URL was added to the redirect list. |
+| Enable Google sign-in | Enabled in Supabase. Grove Family Trees uses an external Google web client and the approved support address. The original client secret was disabled and its replacement is stored in Supabase. |
 | Connect the interactive editor | Deployed. New signed-in trees open directly in the chart. Existing populated list trees keep their list editor. |
 | Save and reopen | Deployed. Owner edits and undo actions autosave. Revision checks reject stale saves. The chart preserves partnerships, children and generations. |
 | Verify sharing | Passed with two simulated accounts and local Postgres. A live test with two authorized Google accounts is still pending. |
 | Deploy | GitHub Pages built commit `71e1e88` under `preview/`. Mobile and desktop checks passed on the live preview. |
 
-## Finish Google setup
+## Google status and remaining verification
 
-1. Confirm the public support email. Complete [Google branding](https://console.cloud.google.com/auth/overview?project=grove-family-trees) and configure the external audience.
-2. Create a web client with callback `https://swwukbafkibgazlzshkr.supabase.co/auth/v1/callback`. Enter the client ID and secret directly in [Supabase providers](https://supabase.com/dashboard/project/swwukbafkibgazlzshkr/auth/providers) and enable Google. Keep the secret outside Git.
-3. Use fictional names and two authorized Google accounts. Verify saving across sessions, viewer access, blocked edits and revocation. Check Google audience availability before opening registration.
+Google Cloud project `grove-family-trees` is in Testing. The console requires additional branding before switching to Production. [Google documents an exception](https://support.google.com/cloud/answer/15549945) for basic email, profile and OpenID authentication. The observed consent screen requested only name, profile picture and email. Recheck before adding scopes.
+
+The approved Google callback is `https://swwukbafkibgazlzshkr.supabase.co/auth/v1/callback`. Supabase redirects to the exact deployed preview URL. Keep the client secret out of source control.
+
+The live test covered sign-in, the private library and refresh. Use two authorized Google accounts and fictional names to verify hosted chart saves, invitation acceptance, viewer restrictions and revocation. Review branding and publish privacy information before wider promotion.
 
 Grove is the working name for a service where people can build private family trees, invite relatives and use the familiar Jayyusi chart. The initial plan is free membership without billing. No paid infrastructure was added.
 

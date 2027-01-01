@@ -19,7 +19,7 @@ if (
 mkdirSync("dist", { recursive: true });
 for (const file of ["index.html", "style.css"]) cpSync(file, "dist/" + file);
 await build({
-  entryPoints: ["app.js","cloud.js"],
+  entryPoints: ["app.js", "cloud.js"],
   bundle: true,
   minify: true,
   outdir: "dist",

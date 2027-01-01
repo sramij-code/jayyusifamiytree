@@ -36,7 +36,9 @@ try {
       .first()
       .waitFor({ state: "attached" });
     await page.locator("#propose-bar a").click();
-    await page.getByRole("button",{name:/Build a free tree|Try without saving/}).click();
+    await page
+      .getByRole("button", { name: /Build a free tree|Try without saving/ })
+      .click();
     await page.locator("#ancestor").fill("جد");
     await click("Start tree");
     await page.locator("#btn-add-relative").click();

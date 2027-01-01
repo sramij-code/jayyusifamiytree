@@ -46,7 +46,8 @@ try {
       });
     }
     if (u.origin !== backend) return route.abort();
-    if(u.pathname==="/auth/v1/settings")return route.fulfill({json:{external:{google:true}}})
+    if (u.pathname === "/auth/v1/settings")
+      return route.fulfill({ json: { external: { google: true } } });
     if (u.pathname === "/auth/v1/authorize") {
       assert.equal(u.searchParams.get("provider"), "google");
       assert.equal(u.searchParams.get("redirect_to"), site);

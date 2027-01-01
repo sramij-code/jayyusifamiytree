@@ -1,72 +1,109 @@
-import {db} from './client.js'
-const tid=new URLSearchParams(location.search).get('tree')
-if(tid){
-const status=document.getElementById('sync'),retry=document.getElementById('retry'),back=document.getElementById('library')
-back.href='./?manage='+encodeURIComponent(tid)
-back.textContent='← Tree & sharing'
-let revision,userId,pending,saving=false,stopped=false
-const message=text=>status.textContent=text
-function leave(){
- stopped=true
- document.body.replaceChildren(back)
- location.replace('./')
-}
-function unsaved(){return !stopped && (pending || saving)}
-window.addEventListener('beforeunload',e=>{if(unsaved()){e.preventDefault();e.returnValue=true}})
-window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
-const rpc=(payload={})=>db.rpc('grove_chart',{tree_id_arg:tid,...payload})
-async function flush(){
- if(saving||!pending||stopped)return
- saving=true
- retry.hidden=true
- message('Saving…')
- const doc=pending
- try{
- const {data,error}=await rpc({expected:revision,doc})
- if(error)throw error
- revision=data.revision
- if(pending===doc)pending=null
- message('Saved')
- }catch(error){
- const conflict=error.message?.startsWith('Conflict')
- message(conflict?'Not saved · Newer version exists. Reload to discard edits.':error.code==='P0001'?'Not saved · '+error.message:'Not saved · Check connection')
- retry.hidden=conflict
- saving=false
- return
- }
- saving=false
- if(pending)flush()
-}
-retry.onclick=flush
-window.groveCloud={
- owner:false,
- save(doc){if(this.owner&&!stopped){pending=structuredClone(doc);flush()}},
- async open(ready){
- message('Loading…')
- if(!db){message('Sign in to open a saved tree');return}
- db.auth.onAuthStateChange((event,s)=>{if(event==='SIGNED_OUT'||(userId&&s?.user.id!==userId))leave()})
- try{
- const {data:{session}}=await db.auth.getSession()
- if(!session)return leave()
- userId=session.user.id
- const {data,error}=await rpc()
- if(error)throw error
- if(stopped)return
- revision=data.revision
- this.owner=data.owner
- message(data.owner?'Saved':'View only')
- ready(data.document,data.owner)
- if(!data.owner){
- const refresh=async()=>{
- if(document.hidden||stopped)return
- const {data,error}=await rpc()
- if(error)return leave()
- if(data.revision!==revision)location.reload()
- }
- document.addEventListener('visibilitychange',refresh)
- setInterval(refresh,60000)
- }
- }catch{message('Unable to open tree · Check access or reload')}
- }
-}
+import { db } from "./client.js";
+const tid = new URLSearchParams(location.search).get("tree");
+if (tid) {
+  const status = document.getElementById("sync"),
+    retry = document.getElementById("retry"),
+    back = document.getElementById("library");
+  back.href = "./?manage=" + encodeURIComponent(tid);
+  back.textContent = "← Tree & sharing";
+  let revision,
+    userId,
+    pending,
+    saving = false,
+    stopped = false;
+  const message = (text) => (status.textContent = text);
+  function leave() {
+    stopped = true;
+    document.body.replaceChildren(back);
+    location.replace("./");
+  }
+  function unsaved() {
+    return !stopped && (pending || saving);
+  }
+  window.addEventListener("beforeunload", (e) => {
+    if (unsaved()) {
+      e.preventDefault();
+      e.returnValue = true;
+    }
+  });
+  window.addEventListener("pageshow", (e) => {
+    if (e.persisted) location.reload();
+  });
+  const rpc = (payload = {}) =>
+    db.rpc("grove_chart", { tree_id_arg: tid, ...payload });
+  async function flush() {
+    if (saving || !pending || stopped) return;
+    saving = true;
+    retry.hidden = true;
+    message("Saving…");
+    const doc = pending;
+    try {
+      const { data, error } = await rpc({ expected: revision, doc });
+      if (error) throw error;
+      revision = data.revision;
+      if (pending === doc) pending = null;
+      message("Saved");
+    } catch (error) {
+      const conflict = error.message?.startsWith("Conflict");
+      message(
+        conflict
+          ? "Not saved · Newer version exists. Reload to discard edits."
+          : error.code === "P0001"
+            ? "Not saved · " + error.message
+            : "Not saved · Check connection",
+      );
+      retry.hidden = conflict;
+      saving = false;
+      return;
+    }
+    saving = false;
+    if (pending) flush();
+  }
+  retry.onclick = flush;
+  window.groveCloud = {
+    owner: false,
+    save(doc) {
+      if (this.owner && !stopped) {
+        pending = structuredClone(doc);
+        flush();
+      }
+    },
+    async open(ready) {
+      message("Loading…");
+      if (!db) {
+        message("Sign in to open a saved tree");
+        return;
+      }
+      db.auth.onAuthStateChange((event, s) => {
+        if (event === "SIGNED_OUT" || (userId && s?.user.id !== userId))
+          leave();
+      });
+      try {
+        const {
+          data: { session },
+        } = await db.auth.getSession();
+        if (!session) return leave();
+        userId = session.user.id;
+        const { data, error } = await rpc();
+        if (error) throw error;
+        if (stopped) return;
+        revision = data.revision;
+        this.owner = data.owner;
+        message(data.owner ? "Saved" : "View only");
+        ready(data.document, data.owner);
+        if (!data.owner) {
+          const refresh = async () => {
+            if (document.hidden || stopped) return;
+            const { data, error } = await rpc();
+            if (error) return leave();
+            if (data.revision !== revision) location.reload();
+          };
+          document.addEventListener("visibilitychange", refresh);
+          setInterval(refresh, 60000);
+        }
+      } catch {
+        message("Unable to open tree · Check access or reload");
+      }
+    },
+  };
 }

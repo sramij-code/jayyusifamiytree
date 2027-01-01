@@ -1,4 +1,4 @@
-import {db} from "./client.js";
+import { db } from "./client.js";
 const $ = (id) => document.getElementById(id),
   main = $("main");
 const esc = (x) =>
@@ -103,10 +103,37 @@ async function home(id) {
 }
 function render() {
   const { owner, people, links, shares } = data;
-  if(!demo && !people.length){
-    main.innerHTML=button('home','← All trees')+'<h1 dir="auto">'+esc(tree.title)+'</h1><p>'+ (owner?'Private tree · You control access':'Shared with you · View only')+'</p>'+button('chart','Open interactive tree',tree.id,'primary')+
-      (owner?'<section><h2>Share with family</h2><p>Viewers can see everyone in the tree. Invite their Google email and send them this link yourself. Invitations expire after seven days.</p><p>'+esc(new URL('./',location.href).href)+'</p>'+form("invite","Google email","Invite","email")+shares.map(x=>'<p>'+esc(x.email)+' · '+x.status+' '+button("revoke","Revoke",x.email)+'</p>').join("")+'</section>':'')
-    return
+  if (!demo && !people.length) {
+    main.innerHTML =
+      button("home", "← All trees") +
+      '<h1 dir="auto">' +
+      esc(tree.title) +
+      "</h1><p>" +
+      (owner
+        ? "Private tree · You control access"
+        : "Shared with you · View only") +
+      "</p>" +
+      button("chart", "Open interactive tree", tree.id, "primary") +
+      (owner
+        ? "<section><h2>Share with family</h2><p>Viewers can see everyone in the tree. Invite their Google email and send them this link yourself. Invitations expire after seven days.</p><p>" +
+          esc(new URL("./", location.href).href) +
+          "</p>" +
+          form("invite", "Google email", "Invite", "email") +
+          shares
+            .map(
+              (x) =>
+                "<p>" +
+                esc(x.email) +
+                " · " +
+                x.status +
+                " " +
+                button("revoke", "Revoke", x.email) +
+                "</p>",
+            )
+            .join("") +
+          "</section>"
+        : "");
+    return;
   }
   const person = people.find((x) => x.id === selected) || people[0];
   selected = person?.id;
@@ -143,10 +170,16 @@ async function run(a, v, p = {}) {
   busy = true;
   $("error").textContent = "";
   try {
-    if(a==="chart")return location.assign("tree.html?tree="+encodeURIComponent(v))
+    if (a === "chart")
+      return location.assign("tree.html?tree=" + encodeURIComponent(v));
     if (a === "login") {
-      const settings=await fetch(GROVE_URL+"/auth/v1/settings",{headers:{apikey:GROVE_KEY}})
-      if(!settings.ok || !(await settings.json()).external?.google)throw Error("Google sign-in is unavailable. You can still explore a temporary tree.")
+      const settings = await fetch(GROVE_URL + "/auth/v1/settings", {
+        headers: { apikey: GROVE_KEY },
+      });
+      if (!settings.ok || !(await settings.json()).external?.google)
+        throw Error(
+          "Google sign-in is unavailable. You can still explore a temporary tree.",
+        );
       const { error } = await db.auth.signInWithOAuth({
         provider: "google",
         options: { redirectTo: new URL("./", location.href).href },
@@ -208,7 +241,8 @@ async function run(a, v, p = {}) {
       a = a === "parent" ? "link" : "unlink";
     }
     const id = await api(a, args);
-    if(!demo && a==="create")return location.assign("tree.html?tree="+encodeURIComponent(id))
+    if (!demo && a === "create")
+      return location.assign("tree.html?tree=" + encodeURIComponent(id));
     await home(id);
   } catch (e) {
     $("error").textContent = e.message;
@@ -257,7 +291,7 @@ async function restoreSession() {
 
     if (session) {
       user = session.user;
-      run("home",params.get("manage"));
+      run("home", params.get("manage"));
     } else {
       landing();
     }

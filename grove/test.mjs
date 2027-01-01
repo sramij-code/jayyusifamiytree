@@ -10,7 +10,7 @@ create function auth.uid() returns uuid language sql as $$ select current_settin
 insert into auth.users values ('${uid(1)}','a@example.org',now()),('${uid(2)}','b@example.org',now()),('${uid(3)}','c@example.org',null),('${uid(4)}','d@example.org',now());
 insert into auth.identities select id,'google',jsonb_build_object('email',email,'email_verified',true) from auth.users where id<>'${uid(4)}';`);
 await db.exec(readFileSync("schema.sql", "utf8"));
-await db.exec(readFileSync("chart.sql","utf8"));
+await db.exec(readFileSync("chart.sql", "utf8"));
 const login = (i) =>
   db.exec(`set role authenticated;set test.identity='${uid(i)}'`);
 const call = async (a, p = {}) =>
@@ -70,28 +70,51 @@ await assert.rejects(read(), /denied/);
 await login(1);
 await edit("remove", { person: b });
 assert.deepEqual((await read()).links, []);
-const id=await call("create",{name:"2"})
-const chart=async(rev=null,doc=null)=>(await db.query("select public.grove_chart($1,$2,$3) as result",[id,rev,doc])).rows[0].result
-const doc={people:{p1:{id:"p1",name:"جمال",gender:"male",generation:0},p2:{id:"p2",name:"Mae",gender:"female",generation:0},p3:{id:"p3",name:"Leo",gender:"male",generation:1}},partnerships:[{id:"pp1",partners:["p1","p2"],children:["p3"]}]}
-assert.equal((await chart()).document,null)
-await assert.rejects(chart(0,{...doc,partnerships:[]}),/Invalid/)
-await assert.rejects(chart(0,{...doc,partnerships:[{...doc.partnerships[0],children:["p1"]}]}),/Invalid/)
-assert.equal((await chart(0,doc)).revision,1)
-await assert.rejects(chart(0,doc),/Conflict/)
-await assert.rejects(call('add',{tree:id,revision:1,name:"x"}),/chart editor/)
-await call('invite',{tree:id,revision:1,email})
-await login(2)
-await assert.rejects(chart(),/denied/)
-await call("accept",{tree:id})
-assert.deepEqual((await chart()).document,doc)
-await assert.rejects(chart(2,doc),/denied/)
-await login(1)
-await call("revoke",{tree:id,revision:2,email})
-await login(2)
-await assert.rejects(chart(),/denied/)
-await db.exec("set role anon")
-await assert.rejects(chart(),/permission denied/)
-await login(1)
+const id = await call("create", { name: "2" });
+const chart = async (rev = null, doc = null) =>
+  (
+    await db.query("select public.grove_chart($1,$2,$3) as result", [
+      id,
+      rev,
+      doc,
+    ])
+  ).rows[0].result;
+const doc = {
+  people: {
+    p1: { id: "p1", name: "جمال", gender: "male", generation: 0 },
+    p2: { id: "p2", name: "Mae", gender: "female", generation: 0 },
+    p3: { id: "p3", name: "Leo", gender: "male", generation: 1 },
+  },
+  partnerships: [{ id: "pp1", partners: ["p1", "p2"], children: ["p3"] }],
+};
+assert.equal((await chart()).document, null);
+await assert.rejects(chart(0, { ...doc, partnerships: [] }), /Invalid/);
+await assert.rejects(
+  chart(0, {
+    ...doc,
+    partnerships: [{ ...doc.partnerships[0], children: ["p1"] }],
+  }),
+  /Invalid/,
+);
+assert.equal((await chart(0, doc)).revision, 1);
+await assert.rejects(chart(0, doc), /Conflict/);
+await assert.rejects(
+  call("add", { tree: id, revision: 1, name: "x" }),
+  /chart editor/,
+);
+await call("invite", { tree: id, revision: 1, email });
+await login(2);
+await assert.rejects(chart(), /denied/);
+await call("accept", { tree: id });
+assert.deepEqual((await chart()).document, doc);
+await assert.rejects(chart(2, doc), /denied/);
+await login(1);
+await call("revoke", { tree: id, revision: 2, email });
+await login(2);
+await assert.rejects(chart(), /denied/);
+await db.exec("set role anon");
+await assert.rejects(chart(), /permission denied/);
+await login(1);
 await call("create", { name: "3" });
 await assert.rejects(call("create", { name: "4" }), /limit/);
 await db.close();

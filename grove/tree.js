@@ -1,8 +1,9 @@
 // Only an authenticated URL with a tree ID connects the chart to its cloud record.
-const cloud=window.groveCloud;
-const FTPropose={isOn:()=> !cloud || cloud.owner};
-function saveChart(){
-  if(cloud?.owner)cloud.save({people:state.people,partnerships:state.partnerships})
+const cloud = window.groveCloud;
+const FTPropose = { isOn: () => !cloud || cloud.owner };
+function saveChart() {
+  if (cloud?.owner)
+    cloud.save({ people: state.people, partnerships: state.partnerships });
 }
 const byId = (id) => document.getElementById(id);
 const familyData = {
@@ -25,7 +26,8 @@ const FTChangeLog = {
     );
   },
   record() {
-    byId("undo").disabled = false;saveChart();
+    byId("undo").disabled = false;
+    saveChart();
   },
 };
 function undoPreview() {
@@ -38,7 +40,8 @@ function undoPreview() {
   invalidateChildIndex();
   render(false);
   renderSearchResults(byId("search-input").value, byId("search-results"));
-  byId("undo").disabled = !historyStack.length;saveChart();
+  byId("undo").disabled = !historyStack.length;
+  saveChart();
 }
 function person(id, name, generation, gender = "male") {
   familyData.people[id] = { id, name, generation, gender };
@@ -85,7 +88,7 @@ function start(sample) {
     showNodePanel("p1");
   }
 }
-function firstAncestor(){
+function firstAncestor() {
   byId("start").showModal();
   byId("start").oncancel = () => location.replace("./index.html");
   byId("first").onsubmit = (e) => {
@@ -94,23 +97,24 @@ function firstAncestor(){
     if (!name) return;
     person("p1", name, 0);
     byId("start").close();
-    start(false);saveChart();
+    start(false);
+    saveChart();
   };
 }
-if(cloud){
-  document.body.classList.remove("propose-mode")
-  byId("modal-name").maxLength=100
-  cloud.open((documentData,owner)=>{
-    if(owner) document.body.classList.add("propose-mode")
-    byId("undo").hidden=!owner
-    if(documentData){
-      familyData.people=documentData.people
-      familyData.partnerships=documentData.partnerships
-      start(true)
-    } else if(owner) firstAncestor()
-    else byId("sync").textContent="No people added yet"
-  })
-} else if(location.search==="?new")firstAncestor()
+if (cloud) {
+  document.body.classList.remove("propose-mode");
+  byId("modal-name").maxLength = 100;
+  cloud.open((documentData, owner) => {
+    if (owner) document.body.classList.add("propose-mode");
+    byId("undo").hidden = !owner;
+    if (documentData) {
+      familyData.people = documentData.people;
+      familyData.partnerships = documentData.partnerships;
+      start(true);
+    } else if (owner) firstAncestor();
+    else byId("sync").textContent = "No people added yet";
+  });
+} else if (location.search === "?new") firstAncestor();
 else {
   person("p1", "يوسف", 0);
   person("p2", "ليلى", 0, "female");

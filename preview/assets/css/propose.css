@@ -1,0 +1,448 @@
+/* ============================================================================
+   propose.css — propose mode in index.html. Not loaded by admin.html, which
+   has its own publish bar.
+
+   The page opens read-only: everything marked .propose-only is hidden until
+   body.propose-mode is set, so a casual visitor sees exactly the tree they saw
+   before and nothing suggesting they are expected to edit anything.
+============================================================================ */
+
+.propose-only { display: none !important; }
+body.propose-mode .propose-only { display: inline-flex !important; }
+body.propose-mode .pb-note { display: inline !important; }
+
+/* ---- PROPOSE BAR ---- */
+#propose-bar {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  min-height: 34px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  /* Inset on the TOP, not the bottom. It was on the bottom, which made the bar
+     taller without moving its contents out from under a notch — the one thing
+     the inset exists to do. Total height is 42px + inset either way, which is
+     what #app's padding below is matched to. */
+  padding: calc(5px + env(safe-area-inset-top)) 14px 5px;
+  background: var(--sidebar-bg);
+  border-bottom: 1px solid var(--sidebar-border);
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--accent-mid);
+  z-index: 300;
+  direction: rtl;
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+
+/* The tree sits below the bar.
+   Padded ALWAYS, not just in propose mode: the toggle button is not
+   .propose-only, so the bar is on screen from the first paint. Padding only
+   under body.propose-mode left the bar overlaying the top of the canvas in the
+   default read-only view, hiding #canvas-controls at top:16px behind it.
+
+   43px = the toggle's 32px min-height, the bar's 5px top and bottom padding,
+   and its 1px border-bottom. The bar keeps one row in both modes on a wide
+   screen, so one value covers both. */
+#app { padding-top: calc(43px + env(safe-area-inset-top)); }
+
+#propose-toggle {
+  font-family: var(--arabic);
+  font-size: 12px;
+  padding: 6px 14px;
+  min-height: 32px;
+  border-radius: 16px;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: #fff;
+  cursor: pointer;
+  transition: background var(--transition);
+}
+#propose-toggle:hover { background: var(--accent-mid); }
+body.propose-mode #propose-toggle {
+  background: var(--bg);
+  color: var(--accent-deep);
+  border-color: var(--sidebar-border);
+}
+
+#propose-who {
+  font-family: var(--arabic);
+  font-size: 12px;
+  color: var(--accent-deep);
+  background: var(--node-bg);
+  border: 1px solid var(--sidebar-border);
+  border-radius: 14px;
+  padding: 5px 12px;
+  min-height: 30px;
+  align-items: center;
+  cursor: pointer;
+}
+#propose-who:hover { border-color: var(--accent); }
+
+#propose-state { letter-spacing: 1px; align-items: center; }
+#propose-state.dirty { color: #b45309; font-weight: 700; }
+#propose-state.sent  { color: #15803d; font-weight: 700; }
+
+.pb-btn {
+  font-family: var(--arabic);
+  font-size: 12px;
+  padding: 6px 12px;
+  min-height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--sidebar-border);
+  background: var(--bg);
+  color: var(--accent-deep);
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+}
+.pb-btn:hover:not(:disabled) { background: var(--node-bg); }
+.pb-btn:disabled { opacity: .4; cursor: not-allowed; }
+.pb-btn.ghost { color: var(--accent-dim); }
+#btn-propose-send {
+  background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 500;
+}
+#btn-propose-send:hover:not(:disabled) { background: var(--accent-mid); }
+#btn-propose-send:disabled { background: var(--bg); color: var(--accent-dim); border-color: var(--sidebar-border); }
+
+.pb-note {
+  display: none;
+  color: var(--accent-dim);
+  font-family: var(--arabic);
+  font-size: 11px;
+  margin-right: auto;
+}
+
+/* ---- SHARED MODAL SHELL (who / send) ---- */
+#who-modal-overlay, #send-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: var(--modal-overlay);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  z-index: 400;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+#who-modal-overlay.visible, #send-modal-overlay.visible { opacity: 1; pointer-events: all; }
+
+#who-modal, #send-modal {
+  background: var(--bg);
+  border: 1px solid var(--sidebar-border);
+  border-radius: 18px;
+  padding: 22px 24px;
+  width: 420px;
+  max-width: calc(100vw - 32px);
+  max-height: 85vh;
+  overflow-y: auto;
+  box-shadow: 8px 8px 20px var(--shadow-dark), -8px -8px 20px var(--shadow-light);
+  direction: rtl;
+  transform: scale(0.94) translateY(16px);
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+#who-modal-overlay.visible #who-modal,
+#send-modal-overlay.visible #send-modal { transform: scale(1) translateY(0); }
+
+#who-title, #send-title {
+  font-family: var(--arabic);
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--accent-deep);
+}
+#who-help {
+  font-family: var(--arabic);
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--accent-dim);
+  margin: 6px 0 12px;
+}
+
+#who-search, #send-note {
+  width: 100%;
+  padding: 11px 13px;
+  border: 1.5px solid var(--sidebar-border);
+  border-radius: 10px;
+  font-family: var(--arabic);
+  /* 16px: below it iOS Safari force-zooms the viewport on focus. */
+  font-size: 16px;
+  color: var(--accent-deep);
+  background: var(--node-bg);
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+#who-search:focus, #send-note:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(109, 40, 217, 0.15);
+  background: #fff;
+}
+#send-note { margin: 6px 0 0; resize: vertical; }
+
+/* ---- WHO RESULTS ---- */
+#who-results {
+  margin-top: 10px;
+  max-height: 46vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.who-hint {
+  font-family: var(--arabic);
+  font-size: 12px;
+  color: var(--accent-dim);
+  padding: 10px 4px;
+}
+.who-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  /* 44px: below this a row is not reliably tappable on a phone. */
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  cursor: pointer;
+  text-align: right;
+  transition: background var(--transition), border-color var(--transition);
+}
+.who-row:hover { background: var(--node-bg); border-color: var(--sidebar-border); }
+/* The picked row, before تأكيد commits it. Distinct from :hover so the choice is
+   visible after the pointer moves away. */
+.who-selected,
+.who-selected:hover {
+  background: var(--node-bg);
+  border-color: var(--accent-mid);
+}
+/* Cancel + confirm sit on one row; confirm leads (right, in this RTL modal). */
+#who-actions {
+  display: flex;
+  flex-direction: row-reverse;
+  gap: 8px;
+  margin-top: 4px;
+}
+#who-confirm:disabled { opacity: 0.45; cursor: not-allowed; }
+.who-name {
+  font-family: var(--arabic);
+  font-size: 15px;
+  color: var(--accent-deep);
+}
+/* The ancestor chain is the only thing separating the 165 people named محمد. */
+.who-chain {
+  font-family: var(--arabic);
+  font-size: 11px;
+  color: var(--accent-dim);
+}
+
+/* ---- SEND ---- */
+#send-from-row {
+  font-family: var(--arabic);
+  font-size: 12px;
+  color: var(--accent-dim);
+  margin: 8px 0 10px;
+}
+#send-from { color: var(--accent-deep); font-weight: 500; }
+
+#send-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 12px;
+  max-height: 30vh;
+  overflow-y: auto;
+}
+.send-item {
+  font-family: var(--arabic);
+  font-size: 13px;
+  color: var(--accent-deep);
+  background: var(--node-bg);
+  border: 1px solid var(--sidebar-border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  direction: auto;
+}
+
+#send-error {
+  font-family: var(--arabic);
+  font-size: 12px;
+  line-height: 1.6;
+  color: #991b1b;
+  min-height: 18px;
+  margin: 8px 0 4px;
+}
+
+#send-actions { display: flex; gap: 8px; }
+#send-actions button {
+  flex: 1;
+  padding: 12px 16px;
+  min-height: 48px;
+  border-radius: 10px;
+  border: none;
+  font-family: var(--arabic);
+  font-size: 15px;
+  cursor: pointer;
+  background: var(--accent);
+  color: #fff;
+  transition: background 0.2s ease;
+}
+#send-actions button:hover:not(:disabled) { background: var(--accent-mid); }
+#send-actions button:disabled { opacity: .5; cursor: not-allowed; }
+#send-actions button.ghost {
+  background: var(--bg);
+  color: var(--accent-dim);
+  border: 1px solid var(--sidebar-border);
+  flex: 0 0 auto;
+}
+
+/* ---- MOBILE ---- */
+@media (max-width: 640px) {
+  #propose-bar { font-size: 11px; gap: 8px; }
+  /* Read-only: just the toggle, still one row. */
+  #app { padding-top: calc(46px + env(safe-area-inset-top)); }
+  /* Propose mode adds the identity chip, status and two buttons, which wrap to
+     a second row at this width. */
+  body.propose-mode #app { padding-top: calc(84px + env(safe-area-inset-top)); }
+  /* Must out-specify `body.propose-mode .pb-note` near the top of this file,
+     which is (0,2,1) !important. A bare `.pb-note` at (0,1,0) lost that tie
+     regardless of source order, so the note leaked onto a THIRD row at 375px —
+     taking the bar to 103px against the 84px reserved below and covering the top
+     of #canvas-controls. */
+  body.propose-mode .pb-note { display: none !important; }
+  /* base.css adds env(safe-area-inset-top) to this button's own `top`, which was
+     right when nothing above it reserved space. #app's padding now includes that
+     inset, and the button is absolute inside the padded container — so keeping it
+     would push the button down by the inset twice. */
+  #canvas-controls { top: 12px; }
+  #who-modal, #send-modal {
+    width: 100%;
+    max-width: 100%;
+    border-radius: 18px 18px 0 0;
+    padding-bottom: calc(22px + env(safe-area-inset-bottom));
+    max-height: 88vh;
+  }
+  #who-modal-overlay, #send-modal-overlay { align-items: flex-end; }
+}
+
+/* :hover sticks after a tap on a touch screen. */
+@media (hover: none) {
+  .who-row:hover { background: transparent; border-color: transparent; }
+  .pb-btn:hover:not(:disabled) { background: var(--bg); }
+}
+
+
+/* ============================================================================
+   MY PROPOSALS
+   Mirrors the admin review drawer, deliberately: a proposer reading their own
+   suggestions should recognise the same layout the reviewer sees.
+============================================================================ */
+
+/* Three looks, never two — '…' for "not checked" must not read like '✓'. */
+#btn-my-proposals {
+  font-family: var(--arabic); font-size: 12px;
+  padding: 5px 10px; min-height: 30px;
+  border: 1px solid var(--sidebar-border); border-radius: 8px;
+  background: var(--bg); color: var(--accent-deep); cursor: pointer;
+}
+#btn-my-proposals.mine-pending { border-color: #b45309; color: #7c2d12; font-weight: 700; }
+#btn-my-proposals.mine-unknown { border-style: dashed; }
+#mine-badge {
+  background: #b45309; color: #fff;
+  border-radius: 9px; padding: 0 5px; margin-right: 4px;
+  font-size: 9px; font-weight: 700;
+}
+#btn-my-proposals.mine-unknown #mine-badge { background: var(--accent-dim); }
+
+#mine-drawer {
+  position: fixed;
+  /* Below the propose bar, which is fixed at the top and respects the notch. */
+  top: calc(43px + env(safe-area-inset-top));
+  bottom: 0; left: 0;
+  width: 360px; max-width: 92vw;
+  background: var(--sidebar-bg);
+  border-right: 1px solid var(--sidebar-border);
+  display: flex; flex-direction: column;
+  transform: translateX(-102%);
+  transition: transform .22s ease;
+  z-index: 320;                     /* over the canvas, under the modals (400) */
+}
+#mine-drawer.open { transform: translateX(0); }
+
+#mine-header {
+  display: flex; align-items: center; gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--sidebar-border);
+}
+#mine-title { font-family: var(--arabic); font-size: 14px; font-weight: 700; margin-left: auto; }
+#mine-status { font-family: var(--arabic); font-size: 12px; padding: 6px 14px; color: var(--accent-dim); }
+#mine-status.err { color: #991b1b; }
+#mine-status.ok  { color: #166534; }
+
+#mine-list {
+  flex: 1; overflow-y: auto;
+  padding: 8px 14px 20px;
+  display: flex; flex-direction: column; gap: 10px;
+}
+#mine-empty, .mine-empty {
+  font-family: var(--arabic); font-size: 13px;
+  color: var(--accent-dim); padding: 14px 2px;
+}
+
+.mine-card {
+  background: var(--bg);
+  border: 1px solid var(--sidebar-border);
+  border-radius: 12px; padding: 10px 12px;
+}
+.mine-card.state-approved { opacity: .62; }
+.mine-card.state-rejected { opacity: .62; }
+.mine-card.withdrawn { border-style: dashed; }
+
+.mine-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.mine-when { font-family: var(--mono); font-size: 10px; color: var(--accent-dim); }
+.mine-tag  { font-family: var(--arabic); font-size: 10px; color: var(--accent-dim); margin-right: auto; }
+
+.mine-op {
+  font-family: var(--arabic); font-size: 13px; line-height: 1.7;
+  color: var(--accent-deep); background: var(--node-bg);
+  border-radius: 7px; padding: 5px 8px; margin-bottom: 3px;
+}
+.mine-note {
+  font-family: var(--arabic); font-size: 12.5px; line-height: 1.7;
+  color: #92400e; background: rgba(245, 158, 11, 0.10);
+  border-right: 3px solid #f59e0b;
+  border-radius: 6px; padding: 6px 9px; margin: 6px 0 2px;
+}
+/* A request, not an outcome — worded and styled so it does not read as done. */
+.mine-withdrawn {
+  font-family: var(--arabic); font-size: 12px; font-weight: 700;
+  color: #92400e; margin: 6px 0 2px;
+}
+
+.mine-actions { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.mine-btn {
+  font-family: var(--arabic); font-size: 12px;
+  padding: 7px 12px; min-height: 36px;      /* 36px is the floor used elsewhere */
+  border: 1px solid var(--sidebar-border); border-radius: 8px;
+  background: var(--bg); color: var(--accent-deep); cursor: pointer;
+}
+.mine-btn.ghost { background: transparent; }
+.mine-btn:disabled { opacity: .5; cursor: default; }
+
+/* Full width on a phone: a 360px drawer beside a 375px viewport leaves a sliver
+   of canvas that is neither usable nor dismissable. */
+@media (max-width: 640px) {
+  #mine-drawer { width: 100%; max-width: 100%; }
+  .mine-btn { min-height: 44px; }           /* touch target */
+}
+
+/* The clear/restore pair at the top of اقتراحاتي. */
+.mine-tools {
+  display: flex; gap: 6px; flex-wrap: wrap;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--sidebar-border);
+}

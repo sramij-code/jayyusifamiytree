@@ -1,0 +1,1009 @@
+/* ============================================================================
+   base.css — Shell, sidebar, canvas, panel, modal. Shared by both views.
+============================================================================ */
+
+*, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+:root {
+      --bg:              #f4f3ef;
+      --node-bg:         #ede8ff;
+      --shadow-dark:     #c8bce8;
+      --shadow-light:    #ffffff;
+      --accent:          #6d28d9;
+      --accent-mid:      #7c3aed;
+      --accent-dim:      #9575c4;
+      --accent-deep:     #3b0764;
+      --sidebar-bg:      #eeede8;
+      --sidebar-border:  #d4d3ce;
+      --text-name:       #5b21b6;
+      --modal-overlay:   rgba(59, 7, 100, 0.35);
+      --mono:            'Share Tech Mono', 'Courier New', monospace;
+      --sans:            'Inter', sans-serif;
+      --arabic:          'Tajawal', sans-serif;
+      --radius:          8px;
+      --transition:      0.2s ease;
+    }
+
+html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      font-family: var(--mono);
+    }
+
+/* Subtle scanlines */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        to bottom,
+        transparent 0px,
+        transparent 1px,
+        rgba(109, 40, 217, 0.012) 1px,
+        rgba(109, 40, 217, 0.012) 2px
+      );
+      pointer-events: none;
+      z-index: 9999;
+    }
+
+/* ---- LAYOUT ---- */
+    #app {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+      direction: ltr;
+    }
+
+#main-area {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+/* ---- SIDEBAR ---- */
+    #sidebar {
+      /* Width is a variable so the drag handle (and a saved preference) can
+         change it without touching layout rules. */
+      width: var(--sidebar-w, 260px);
+      min-width: 0;
+      flex-shrink: 0;
+      height: 100%;
+      background: var(--sidebar-bg);
+      border-right: 1px solid var(--sidebar-border);
+      display: flex;
+      flex-direction: column;
+      padding: 16px 14px;
+      gap: 14px;
+      overflow-y: auto;
+      z-index: 10;
+    }
+
+#sidebar-header {
+      border-bottom: 1px solid var(--sidebar-border);
+      padding-bottom: 12px;
+    }
+
+#sidebar-title {
+      font-family: var(--mono);
+      font-size: 15px;
+      font-weight: 400;
+      color: var(--accent-deep);
+      letter-spacing: 1px;
+      display: flex;
+      align-items: center;
+    }
+
+.blink-cursor {
+      display: inline-block;
+      width: 9px;
+      height: 15px;
+      background: var(--accent);
+      margin-left: 2px;
+      vertical-align: middle;
+      animation: blink 1s step-end infinite;
+    }
+
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0; }
+}
+
+#sidebar-subtitle {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--accent-dim);
+      margin-top: 6px;
+      letter-spacing: 0.5px;
+    }
+
+/* Boot sequence */
+    #boot-seq {
+      font-size: 10px;
+      color: var(--accent-dim);
+      line-height: 1.75;
+    }
+
+#boot-seq .line-ready {
+      color: var(--accent);
+    }
+
+/* ---- SIDEBAR ACTIONS ---- */
+    #sidebar-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+.action-btn {
+      flex: 1;
+      padding: 6px 8px;
+      background: var(--bg);
+      border: 1px solid var(--sidebar-border);
+      border-radius: var(--radius);
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--accent-mid);
+      cursor: pointer;
+      transition: background var(--transition), color var(--transition);
+      white-space: nowrap;
+    }
+
+.action-btn:hover {
+      background: var(--node-bg);
+      color: var(--accent-deep);
+    }
+
+.action-btn:active {
+      transform: translateY(1px);
+    }
+
+#search-label {
+      font-size: 10px;
+      color: var(--accent-dim);
+      letter-spacing: 1px;
+    }
+
+#search-input {
+      width: 100%;
+      padding: 7px 10px;
+      background: var(--bg);
+      border: 1px solid var(--sidebar-border);
+      border-radius: var(--radius);
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--accent-deep);
+      outline: none;
+      caret-color: var(--accent);
+      transition: border-color var(--transition), box-shadow var(--transition);
+    }
+
+#search-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(109, 40, 217, 0.15);
+    }
+
+#search-input::placeholder {
+      color: var(--accent-dim);
+    }
+
+/* Search results / member list */
+    #search-results {
+      flex: 1;
+      overflow-y: auto;
+    }
+
+#search-results::-webkit-scrollbar { width: 3px; }
+
+#search-results::-webkit-scrollbar-track { background: transparent; }
+
+#search-results::-webkit-scrollbar-thumb { background: var(--sidebar-border); border-radius: 2px; }
+
+#results-label {
+      font-size: 10px;
+      color: var(--accent-dim);
+      letter-spacing: 1px;
+      margin-bottom: 6px;
+    }
+
+.search-result-item {
+      padding: 4px 2px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--accent-mid);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      transition: color var(--transition);
+    }
+
+.result-main {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+/* Ancestor chain, only rendered when a name is ambiguous among the hits. */
+    .result-chain {
+      margin-left: 38px;
+      font-size: 9.5px;
+      line-height: 1.35;
+      color: var(--accent-dim);
+      direction: ltr;
+      unicode-bidi: isolate;
+      overflow-wrap: anywhere;
+    }
+
+.search-result-item:hover .result-chain {
+      color: var(--accent-mid);
+    }
+
+.search-result-item:hover {
+      color: var(--accent-deep);
+    }
+
+.result-gen {
+      font-size: 10px;
+      color: var(--accent-dim);
+      width: 32px;
+      flex-shrink: 0;
+    }
+
+.result-dot {
+      display: none;
+    }
+
+.search-empty {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--accent-dim);
+      padding: 8px 0;
+    }
+
+/* ---- CANVAS ---- */
+    #canvas-container {
+      flex: 1;
+      height: 100%;
+      position: relative;
+      overflow: hidden;
+      background: var(--bg);
+    }
+
+/* Dot grid overlay */
+    #canvas-container::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background-image: radial-gradient(rgba(109, 40, 217, 0.05) 1px, transparent 1px);
+      background-size: 36px 36px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+#tree-svg {
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+      position: relative;
+      z-index: 1;
+    }
+
+#tree-svg:active {
+      cursor: grabbing;
+    }
+
+/* ---- SVG NODE STYLES ---- */
+    .node-group {
+      cursor: pointer;
+    }
+
+.node-rect {
+      filter:
+        drop-shadow(5px 5px 6px #c8bce8)
+        drop-shadow(-5px -5px 6px #ffffff);
+      transition: filter 0.2s ease;
+    }
+
+.node-group:hover .node-rect {
+      filter:
+        drop-shadow(5px 5px 6px #c8bce8)
+        drop-shadow(-5px -5px 6px #ffffff)
+        drop-shadow(0 0 10px rgba(139, 92, 246, 0.3));
+    }
+
+.node-text {
+      pointer-events: all;
+      cursor: text;
+      font-family: var(--sans);
+      font-size: 13px;
+      font-weight: 600;
+      fill: #5b21b6;
+      text-anchor: start;
+      dominant-baseline: middle;
+      /* LTR box with each script isolated, so the Arabic name and the English
+         gloss keep a fixed left-to-right order instead of the bidi algorithm
+         reordering them based on the first strong character. */
+      direction: ltr;
+      unicode-bidi: isolate;
+    }
+
+.node-text-ar {
+      unicode-bidi: isolate;
+    }
+
+.node-text-en {
+      unicode-bidi: isolate;
+      font-size: 9.5px;
+      font-weight: 500;
+      fill-opacity: 0.66;
+    }
+
+.result-en {
+      font-size: 10px;
+      opacity: 0.6;
+      unicode-bidi: isolate;
+    }
+
+.node-gender-icon {
+      pointer-events: none;
+      font-size: 11px;
+      fill: rgba(109, 40, 217, 0.4);
+      text-anchor: middle;
+    }
+
+.expand-indicator {
+      pointer-events: none;
+    }
+
+.link-line {
+      fill: none;
+      stroke-width: 1.5;
+      opacity: 0.65;
+    }
+
+/* Logged-in user ring */
+    .node-logged-in .node-rect {
+      stroke: #7c3aed !important;
+      stroke-width: 2px !important;
+      filter:
+        drop-shadow(5px 5px 6px #c8bce8)
+        drop-shadow(-5px -5px 6px #ffffff)
+        drop-shadow(0 0 14px rgba(139, 92, 246, 0.4)) !important;
+    }
+
+@keyframes pulse-highlight {
+  0%   { stroke: #7c3aed; stroke-width: 2px; filter: drop-shadow(0 0 8px rgba(139,92,246,0.6)); }
+  50%  { stroke: #a78bfa; stroke-width: 3px; filter: drop-shadow(0 0 16px rgba(139,92,246,0.8)); }
+  100% { stroke: #7c3aed; stroke-width: 2px; filter: drop-shadow(0 0 8px rgba(139,92,246,0.6)); }
+}
+
+.node-highlighted .node-rect {
+      animation: pulse-highlight 1s ease-in-out 3;
+    }
+
+/* Ancestor path highlight — amber glow */
+    .node-on-path .node-rect {
+      stroke: #f59e0b !important;
+      stroke-width: 2px !important;
+      filter:
+        drop-shadow(5px 5px 6px #c8bce8)
+        drop-shadow(-5px -5px 6px #ffffff)
+        drop-shadow(0 0 12px rgba(245, 158, 11, 0.45)) !important;
+    }
+
+/* Selected node — brighter amber, stronger glow */
+    .node-selected .node-rect {
+      stroke: #f59e0b !important;
+      stroke-width: 2.5px !important;
+      filter:
+        drop-shadow(5px 5px 6px #c8bce8)
+        drop-shadow(-5px -5px 6px #ffffff)
+        drop-shadow(0 0 20px rgba(245, 158, 11, 0.7)) !important;
+    }
+
+/* ---- NODE PANEL ---- */
+    #node-panel {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(100px);
+      background: var(--sidebar-bg);
+      color: var(--accent-deep);
+      border: 1px solid var(--sidebar-border);
+      border-radius: 14px;
+      padding: 12px 18px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 5px 5px 12px var(--shadow-dark), -5px -5px 12px var(--shadow-light);
+      z-index: 100;
+      transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.3s ease;
+      opacity: 0;
+      pointer-events: none;
+      direction: rtl;
+    }
+
+#node-panel.visible {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+      pointer-events: all;
+    }
+
+#panel-name {
+      font-family: var(--sans);
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--accent-deep);
+      min-width: 80px;
+    }
+
+#panel-divider {
+      width: 1px;
+      height: 24px;
+      background: var(--sidebar-border);
+    }
+
+.panel-btn {
+      padding: 7px 14px;
+      border-radius: var(--radius);
+      border: 1px solid var(--sidebar-border);
+      cursor: pointer;
+      font-family: var(--arabic);
+      font-size: 13px;
+      font-weight: 500;
+      transition: background var(--transition), transform var(--transition);
+      white-space: nowrap;
+      background: var(--bg);
+      color: var(--accent-deep);
+    }
+
+.panel-btn:hover { transform: translateY(-1px); background: var(--node-bg); }
+
+.panel-btn:active { transform: translateY(0); }
+
+#btn-add-relative {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+
+#btn-add-relative:hover:not(:disabled) { background: var(--accent-mid); }
+
+#btn-close-panel {
+      background: transparent;
+      color: var(--accent-dim);
+      padding: 5px 9px;
+      font-size: 16px;
+      line-height: 1;
+      border-color: transparent;
+    }
+
+#btn-close-panel:hover { color: var(--accent-deep); }
+
+/* Terminal nodes (women) cannot be extended, so the action is disabled
+       rather than hidden — hiding it makes the panel jump around. */
+    .panel-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+.panel-btn:disabled:hover {
+      transform: none;
+      /* Was var(--accent-dim) — MORE saturated than the resting --bg, so a tap
+         on a disabled button (عقدة نهائية on a woman is the common case) left it
+         stuck mid-purple on touch. This rule is (0,3,0) and outranks the
+         @media (hover:none) guard at (0,2,0), so the guard could not undo it. */
+      background: var(--bg);
+    }
+
+#modal-terminal-hint {
+      font-family: var(--arabic);
+      font-size: 11.5px;
+      line-height: 1.7;
+      color: var(--accent-dim);
+      background: var(--node-bg);
+      border: 1px solid var(--sidebar-border);
+      border-radius: var(--radius);
+      padding: 7px 10px;
+    }
+
+/* ---- MODAL ---- */
+    #modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: var(--modal-overlay);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      /* Above #propose-bar and #publish-bar, both z-index 300. At 200 they
+         painted over the scrim and stayed clickable, so a visitor could hit
+         "send for review" and an admin every publish/commit/discard control
+         while this dialog was open. The who/send/token overlays are already
+         400; only this shared one was missed. Raising a child would not work —
+         backdrop-filter makes this an atomic stacking context. */
+      z-index: 400;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+#modal-overlay.visible {
+      opacity: 1;
+      pointer-events: all;
+    }
+
+#modal {
+      background: var(--bg);
+      border: 1px solid var(--sidebar-border);
+      border-radius: 18px;
+      padding: 28px 32px;
+      width: 360px;
+      max-width: 90vw;
+      box-shadow: 8px 8px 20px var(--shadow-dark), -8px -8px 20px var(--shadow-light);
+      direction: rtl;
+      transform: scale(0.9) translateY(20px);
+      transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+#modal-overlay.visible #modal {
+      transform: scale(1) translateY(0);
+    }
+
+#modal-title {
+      font-family: var(--arabic);
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--accent-deep);
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+#btn-close-modal {
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: var(--accent-dim);
+      font-size: 18px;
+      line-height: 1;
+      padding: 4px;
+      transition: color var(--transition);
+    }
+
+#btn-close-modal:hover { color: var(--accent-deep); }
+
+.modal-field { margin-bottom: 16px; }
+
+.modal-label {
+      display: block;
+      font-family: var(--arabic);
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--accent-mid);
+      margin-bottom: 6px;
+    }
+
+.modal-input, .modal-select {
+      width: 100%;
+      padding: 10px 14px;
+      border: 1.5px solid var(--sidebar-border);
+      border-radius: var(--radius);
+      font-family: var(--arabic);
+      font-size: 14px;
+      color: var(--accent-deep);
+      outline: none;
+      background: var(--node-bg);
+      direction: rtl;
+      transition: border-color var(--transition), box-shadow var(--transition);
+    }
+
+.modal-input:focus, .modal-select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(109, 40, 217, 0.15);
+      background: #fff;
+    }
+
+.modal-radio-group {
+      display: flex;
+      gap: 16px;
+    }
+
+.modal-radio-label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--arabic);
+      font-size: 14px;
+      color: var(--accent-deep);
+      cursor: pointer;
+    }
+
+.modal-radio-label input[type="radio"] {
+      accent-color: var(--accent);
+      width: 16px;
+      height: 16px;
+    }
+
+#btn-save-relative {
+      width: 100%;
+      padding: 12px;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: var(--radius);
+      font-family: var(--arabic);
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background var(--transition), transform var(--transition);
+      margin-top: 8px;
+    }
+
+#btn-save-relative:hover { background: var(--accent-mid); transform: translateY(-1px); }
+
+#btn-save-relative:active { transform: translateY(0); }
+
+/* ---- INLINE NAME EDITOR ---- */
+    #inline-name-editor {
+      position: absolute;
+      background: #fff;
+      color: var(--accent-deep);
+      border: 2px solid var(--accent);
+      border-radius: 10px;
+      font-family: var(--sans);
+      font-size: 13px;
+      font-weight: 600;
+      text-align: center;
+      outline: none;
+      padding: 0 8px;
+      box-sizing: border-box;
+      z-index: 50;
+      box-shadow: 0 0 0 3px rgba(109, 40, 217, 0.2);
+    }
+
+/* ---- RESET VIEW BUTTON ----
+   Top-left of the canvas: clear of .canvas-hint (bottom-right), the node panel
+   (bottom-centre) and admin's pickers (right edge and bottom-centre). */
+/* The wrapper owns the POSITION; the buttons own their looks. Three other rules
+   override these offsets (mobile, propose bar, admin bar) and they now move the
+   pair rather than one button. */
+#canvas-controls {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      z-index: 6;
+      display: flex;
+      gap: 8px;
+    }
+
+.canvas-btn {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 13px;
+      background: rgba(238, 237, 232, 0.94);
+      border: 1px solid var(--sidebar-border);
+      border-radius: 20px;
+      font-family: var(--arabic);
+      font-size: 12px;
+      color: var(--accent-deep);
+      cursor: pointer;
+      box-shadow: 2px 2px 8px var(--shadow-dark), -2px -2px 8px var(--shadow-light);
+      transition: background var(--transition), transform var(--transition);
+      direction: rtl;
+    }
+
+.canvas-btn:hover {
+      background: var(--node-bg);
+      transform: translateY(-1px);
+    }
+
+.canvas-btn:active { transform: translateY(0); }
+
+.canvas-glyph {
+      font-family: var(--mono);
+      font-size: 15px;
+      line-height: 1;
+      color: var(--accent);
+    }
+
+/* ---- CANVAS HINT ---- */
+    .canvas-hint {
+      position: absolute;
+      bottom: 20px;
+      right: 20px;
+      background: rgba(238, 237, 232, 0.9);
+      color: var(--accent-dim);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-family: var(--mono);
+      font-size: 10px;
+      pointer-events: none;
+      direction: ltr;
+      border: 1px solid var(--sidebar-border);
+      z-index: 5;
+    }
+
+/* ---- STATUS BAR ---- */
+    #status-bar {
+      height: 28px;
+      background: var(--sidebar-bg);
+      border-top: 1px solid var(--sidebar-border);
+      display: flex;
+      align-items: center;
+      padding: 0 16px;
+      gap: 20px;
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--accent-mid);
+      flex-shrink: 0;
+    }
+
+#status-bar .s-bright { color: var(--accent-deep); }
+
+/* ---- RESPONSIVE ----
+   The previous rule collapsed the sidebar to a 56px rail. That looked like an
+   icon strip but wasn't: 56px minus 28px padding leaves 28px, two flex:1
+   buttons with a 6px gap get 11px each, and each carries 18px of padding and
+   border — so no glyph rendered at all, and the blank left rectangle still
+   fired EXPAND ALL over 1,746 people. Search was hidden outright, which on a
+   1,746-person tree (165 of them named محمد) removed the only way to find
+   anyone.
+
+   Instead the sidebar becomes a bottom sheet: a 48px grab bar always visible,
+   swiping/tapping it up reveals search and results at full width. */
+@media (max-width: 640px) {
+  #sidebar {
+    position: fixed;
+    /* Docked ABOVE the 28px status bar, not over it.
+       Both wanted the bottom 28px, and no z-index order satisfies both: lifting
+       the status bar (its own fix) hid the grab handle's label and cut its hit
+       area from 48px to 20px, below the 44px minimum this file enforces
+       everywhere else — and a swipe starting there targeted the bar, so
+       touchstart never reached the sheet. Giving the sheet its own 28px offset
+       means neither has to win. */
+    inset: auto 0 28px 0;
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 62vh;
+    /* Only the grab bar peeks above the fold until the sheet is opened. */
+    transform: translateY(calc(100% - var(--sheet-peek)));
+    transition: transform 0.28s cubic-bezier(0.32, 0.72, 0, 1);
+    z-index: 150;
+    border-right: none;
+    border-top: 1px solid var(--sidebar-border);
+    border-radius: 16px 16px 0 0;
+    box-shadow: 0 -6px 24px rgba(59, 7, 100, 0.13);
+    padding: 0 14px calc(14px + env(safe-area-inset-bottom));
+    gap: 10px;
+  }
+
+  #sidebar.sheet-open { transform: translateY(0); }
+
+  /* Chrome that costs vertical space and says nothing a phone user needs. */
+  #sidebar-header, #boot-seq { display: none; }
+
+  /* The point of the exercise: these stay. */
+  #sidebar-search-section, #search-results { display: block; }
+
+  /* 16px is the threshold below which iOS Safari force-zooms the viewport on
+     focus and never zooms back out. Everything else here is touch sizing. */
+  #search-input { font-size: 16px; padding: 11px 12px; }
+  #results-label { font-size: 11px; margin-bottom: 8px; }
+  .search-result-item { padding: 11px 6px; font-size: 13px; min-height: 44px; }
+  .result-chain { font-size: 11px; margin-left: 34px; }
+  .result-gen { font-size: 11px; width: 38px; }
+
+  #sidebar-actions { gap: 8px; flex-wrap: nowrap; }
+  .action-btn { padding: 12px 8px; font-size: 12px; min-height: 44px; }
+
+  #sidebar-resizer { display: none; }
+
+  /* The canvas keeps the full width now; the sheet floats over it. */
+  #canvas-container { width: 100%; }
+
+  /* Desktop pointer instructions on a device with no wheel, no drag cursor
+     and no ⌘ key. The status bar keeps only the node count.
+     :not(.admin-trigger) because [ADMIN] is the 9th span and this rule hid it —
+     showAdminModal has no other caller, so admin.html could not be logged into
+     on a phone at all. */
+  .canvas-hint { display: none; }
+  #status-bar { font-size: 11px; gap: 12px; padding: 0 12px; }
+  #status-bar span:nth-child(n+4):not(.admin-trigger) { display: none; }
+
+  /* No position or z-index needed: #sidebar is docked 28px up (see its rule
+     above), so the bar's own 28px band is nobody else's. Lifting it instead was
+     tried and traded the covered bar for a 20px-tall sheet handle. */
+
+  /* 13px force-zooms iOS Safari on focus and never zooms back, and this is the
+     primary mobile rename path — edit.js creates it and calls focus()+select().
+     Also lifted above #node-panel (100), which sits over the tapped node on a
+     phone, so the editor was appearing behind the panel that opened it. */
+  #inline-name-editor { font-size: 16px; z-index: 210; }
+
+  /* Reset stays reachable, but as a 44px circular glyph — the label costs
+     width that a 375px canvas does not have. */
+  #canvas-controls {
+    top: calc(12px + env(safe-area-inset-top));
+    left: 12px;
+  }
+  .canvas-btn {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    justify-content: center;
+    border-radius: 50%;
+  }
+  .canvas-label { display: none; }
+  .canvas-glyph { font-size: 19px; }
+
+  /* The panel's base z-index (100) is below the sheet's (150), so an open
+     sheet would bury its buttons — including admin's add-relative. Rather
+     than float the panel over the search results it would obscure, hide it
+     while the sheet is open: the node it describes is behind the sheet
+     anyway, and picking a result closes the sheet and brings it back. */
+  #node-panel {
+    /* Clears the sheet, which itself now sits 28px up for the status bar. */
+    bottom: calc(var(--sheet-peek) + 28px + 12px + env(safe-area-inset-bottom));
+    max-width: calc(100vw - 20px);
+    flex-wrap: wrap;
+    justify-content: center;
+    row-gap: 8px;
+    padding: 10px 14px;
+  }
+  body.sheet-is-open #node-panel {
+    opacity: 0;
+    pointer-events: none;
+    transform: translateX(-50%) translateY(20px);
+  }
+  #panel-name { font-size: 15px; min-width: 0; flex: 1 1 100%; text-align: center; }
+  #panel-divider { display: none; }
+  .panel-btn { padding: 11px 16px; font-size: 14px; min-height: 44px; }
+  #btn-close-panel { padding: 9px 13px; min-height: 44px; }
+
+  /* A 360px card on a 375px screen, and in landscape it exceeds the viewport
+     with no way to scroll to the save button (body is overflow:hidden). */
+  #modal-overlay { align-items: flex-end; }
+  #modal {
+    width: 100%;
+    max-width: 100%;
+    border-radius: 18px 18px 0 0;
+    padding: 22px 20px calc(22px + env(safe-area-inset-bottom));
+    max-height: 88vh;
+    overflow-y: auto;
+  }
+  .modal-input, .modal-select { font-size: 16px; padding: 11px 12px; }
+  #btn-save-relative { min-height: 48px; font-size: 16px; }
+  #btn-close-modal { min-width: 44px; min-height: 44px; }
+}
+
+/* ---- MOBILE SHEET GRAB BAR ----
+   Injected by sidebar-resize.js only under the breakpoint, so the desktop DOM
+   is unchanged. --sheet-peek is how much of the sheet stays on screen. */
+:root { --sheet-peek: 48px; }
+
+#sheet-handle { display: none; }
+
+@media (max-width: 640px) {
+  #sheet-handle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: var(--sheet-peek);
+    min-height: var(--sheet-peek);
+    flex-shrink: 0;
+    margin: 0 -14px;
+    padding: 0 14px;
+    border-bottom: 1px solid transparent;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--accent-mid);
+    cursor: pointer;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #sidebar.sheet-open #sheet-handle { border-bottom-color: var(--sidebar-border); }
+  #sheet-grip {
+    width: 34px; height: 4px; border-radius: 2px;
+    background: var(--sidebar-border);
+  }
+  #sheet-label { letter-spacing: 0.5px; }
+}
+
+/* ---- TOUCH / POINTER ----
+   :hover on a touch screen sticks after the tap, leaving buttons stuck in
+   their lifted state. Only apply the transform-based hovers to real pointers.  */
+@media (hover: none) {
+  .panel-btn:hover { transform: none; background: var(--bg); }
+  .action-btn:hover { background: var(--bg); color: var(--accent-mid); }
+  .search-result-item:hover { color: var(--accent-mid); }
+}
+
+/* d3.zoom binds its own touch handlers and preventDefaults them, but without
+   this the browser can claim the gesture for page zoom/scroll first. */
+#tree-svg { touch-action: none; }
+
+
+/* ---- SIDEBAR RESIZER ----
+   A thin drag handle on the sidebar's inner edge. The sidebar is on the left
+   of an LTR flex row (#app forces direction: ltr so canvas maths stays LTR),
+   so the handle sits on its right border. */
+#sidebar-resizer {
+  width: 6px;
+  flex: 0 0 6px;
+  cursor: col-resize;
+  background: transparent;
+  border-right: 1px solid var(--sidebar-border);
+  transition: background 0.15s;
+  z-index: 20;
+  position: relative;
+}
+#sidebar-resizer::after {
+  content: '';
+  position: absolute;
+  top: 50%; left: 1px;
+  width: 2px; height: 28px;
+  transform: translateY(-50%);
+  border-radius: 1px;
+  background: var(--sidebar-border);
+}
+#sidebar-resizer:hover,
+#sidebar-resizer.dragging { background: rgba(109, 40, 217, 0.12); }
+#sidebar-resizer:hover::after,
+#sidebar-resizer.dragging::after { background: var(--accent); }
+
+/* While dragging, stop the pointer selecting text or becoming an I-beam. */
+body.resizing { cursor: col-resize; user-select: none; }
+body.resizing #tree-svg { pointer-events: none; }
+
+/* The sidebar's own children must not force it wider than the drag allows. */
+#sidebar { overflow-x: hidden; }
+#sidebar-actions { flex-wrap: wrap; }
+.action-btn { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* Armed state for the two-click delete confirm in the node panel. */
+.panel-btn.danger {
+      background: #7f1d1d !important;
+      color: #fff !important;
+      border-color: #7f1d1d !important;
+      font-weight: 700;
+    }
+
+/* A person who exists ONLY in this browser — added or edited locally and not yet
+   published. In base.css, not admin.css, because the proposer needs this more than
+   the owner does: their whole suggestion is local until it is approved.
+
+   Dashed rather than dimmed. Dimming already means "collapsed" in this tree, and the
+   distinction being drawn is provenance, not activity. */
+.node-local .node-rect {
+  stroke: var(--accent-deep);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+.node-local .node-sub-text { font-style: italic; }
+
+/* Shown only when the loaded data is provably older than what is published. Amber,
+   like every other "this is not what you think it is" state in this UI, and across
+   the full width because a wrong tree is not a footnote. */
+#stale-data-banner {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  z-index: 500;                      /* above the modals (400): it explains them */
+  padding: calc(8px + env(safe-area-inset-top)) 14px 8px;
+  background: #b45309;
+  color: #fff;
+  font-family: var(--arabic);
+  font-size: 12.5px;
+  text-align: center;
+  direction: rtl;
+}

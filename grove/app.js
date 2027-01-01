@@ -1,7 +1,16 @@
 import { createClient } from "@supabase/supabase-js";
-import { url, key } from "./config";
+const url = GROVE_URL,
+  key = GROVE_KEY;
 const db =
-  url && key ? createClient(url, key, { auth: { flowType: "pkce" } }) : null;
+  url && key
+    ? createClient(url, key, {
+        auth: {
+          storageKey: "grove-auth-v1",
+          flowType: "pkce",
+          detectSessionInUrl: false,
+        },
+      })
+    : null;
 const $ = (id) => document.getElementById(id),
   main = $("main");
 const esc = (x) =>
@@ -85,7 +94,7 @@ function landing() {
   $("session").innerHTML = "";
   $("account").textContent = "";
   main.innerHTML = `<section class="hero"><article><small>FAMILY TREES</small><h1>A place for every generation.</h1><p>Build a connected family tree. Search in Arabic or English, zoom in and explore each branch.</p>
- ${db ? button("login", "Continue with Google", "", "primary") : "<p>Preview · Try it without an account. Changes last until you reload or exit.</p>"} ${button("build", "Build a free tree", "", "primary")} ${button("explore", "Explore a sample tree")} <p>${button("demo", "Simple list demo")}</p></article>
+ ${db ? button("login", "Continue with Google", "", "primary") + "<p>Sign in to save and share trees in the list editor.</p>" : ""}<p>Interactive preview · Changes disappear on exit or reload.</p> ${button("build", "Build a free tree", "", "primary")} ${button("explore", "Explore a sample tree")} <p>${button("demo", "Simple list demo")}</p></article>
  <div class="illustration" aria-hidden="true"><div>ليلى · Layla</div><i></i><div>Nour</div><i></i><div>Adam</div></div></section>`;
 }
 async function home(id) {
@@ -144,7 +153,7 @@ async function run(a, v, p = {}) {
     if (a === "login") {
       const { error } = await db.auth.signInWithOAuth({
         provider: "google",
-        options: { redirectTo: location.origin + location.pathname },
+        options: { redirectTo: new URL("./", location.href).href },
       });
       if (error) throw error;
       return;
@@ -229,13 +238,36 @@ if (db) {
   db.auth.onAuthStateChange((event, s) => {
     if (event === "SIGNED_OUT" || (user && user.id !== s?.user.id)) landing();
   });
-  db.auth.getSession().then(({ data: { session }, error }) => {
+  restoreSession();
+} else landing();
+
+async function restoreSession() {
+  main.innerHTML = "<p>Checking your session…</p>";
+  const params = new URLSearchParams(location.search);
+  const hash = new URLSearchParams(location.hash.slice(1));
+  const code = params.get("code");
+  const cancelled = params.has("error") || hash.has("error");
+  if (code || cancelled) history.replaceState(null, "", location.pathname);
+  try {
+    if (cancelled) throw Error();
+    const {
+      data: { session },
+      error,
+    } = code
+      ? await db.auth.exchangeCodeForSession(code)
+      : await db.auth.getSession();
+    if (error || (!session && code)) throw Error();
+
     if (session) {
       user = session.user;
       run("home");
     } else {
       landing();
-      if (error) $("error").textContent = error.message;
     }
-  });
-} else landing();
+  } catch {
+    landing();
+    $("error").textContent = cancelled
+      ? "Google sign-in was cancelled. You can try again."
+      : "Sign-in failed. Start again in this tab.";
+  }
+}

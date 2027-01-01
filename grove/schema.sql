@@ -50,8 +50,11 @@ declare
  mine boolean;
  rev integer;
 begin
- select lower(email) into mailbox from auth.users where id=me and email_confirmed_at is not null;
- if mailbox is null then raise exception 'Verified login required'; end if;
+ select lower(email) into mailbox from auth.users where id=me and email_confirmed_at is not null
+ and exists (select from auth.identities i where i.user_id=me and i.provider='google'
+   and lower(i.identity_data->>'email')=lower(auth.users.email)
+   and i.identity_data->>'email_verified'='true');
+ if mailbox is null then raise exception 'Verified Google login required'; end if;
  if action='list' then
   return coalesce((select jsonb_agg(jsonb_build_object('id',t.id,'title',title,'role',
     case when owner_id=me then 'owner' when a.viewer=me then 'viewer' else 'invited' end) order by title)
@@ -110,6 +113,7 @@ begin
  update grove.trees set revision=revision+1 where id=tid;
  return to_jsonb(tid);
 end $$;
-revoke all on function public.grove_api(text,jsonb) from public,anon;
+revoke all on all tables in schema grove from public,anon,authenticated;
+revoke all on function public.grove_api(text,jsonb) from public,anon,authenticated;
 grant execute on function public.grove_api(text,jsonb) to authenticated;
 commit;

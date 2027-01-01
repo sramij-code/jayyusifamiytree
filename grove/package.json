@@ -7,8 +7,11 @@
     "prettier": "^3.10.3"
   },
   "scripts": {
-    "build": "mkdir -p dist && cp index.html style.css dist/ && esbuild app.js --bundle --outfile=dist/app.js --minify && node viewer-build.mjs",
+    "build": "node build.mjs",
     "test": "node test.mjs",
-    "browser": "node browser.mjs"
-  }
+    "browser": "node browser.mjs",
+    "build:production": "node build.mjs --production",
+    "test:auth": "node auth-test.mjs"
+  },
+  "type": "module"
 }

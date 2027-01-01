@@ -55,42 +55,49 @@ async function account(i, entry = site) {
     await previous;
     try {
       await login(i);
-      const result = u.pathname.endsWith("/grove_mail")
+      const result = u.pathname.endsWith("/grove_decision")
         ? (
-            await db.query("select public.grove_mail($1,$2) as data", [
+            await db.query("select public.grove_decision($1,$2) as data", [
               p.action,
               p.payload,
             ])
           ).rows[0].data
-        : u.pathname.endsWith("/grove_team")
+        : u.pathname.endsWith("/grove_mail")
           ? (
-              await db.query("select public.grove_team($1,$2) as data", [
+              await db.query("select public.grove_mail($1,$2) as data", [
                 p.action,
                 p.payload,
               ])
             ).rows[0].data
-          : u.pathname.endsWith("/grove_family")
+          : u.pathname.endsWith("/grove_team")
             ? (
-                await db.query("select public.grove_family($1,$2) as data", [
+                await db.query("select public.grove_team($1,$2) as data", [
                   p.action,
                   p.payload,
                 ])
               ).rows[0].data
-            : u.pathname.endsWith("/grove_manage")
+            : u.pathname.endsWith("/grove_family")
               ? (
-                  await db.query("select public.grove_manage($1,$2) as data", [
+                  await db.query("select public.grove_family($1,$2) as data", [
                     p.action,
-                    JSON.stringify(p.payload),
+                    p.payload,
                   ])
                 ).rows[0].data
-              : p.action
-                ? await call(p.action, p.payload)
-                : (
+              : u.pathname.endsWith("/grove_manage")
+                ? (
                     await db.query(
-                      "select public.grove_chart($1,$2,$3) as data",
-                      [p.tree_id_arg, p.expected ?? null, p.doc ?? null],
+                      "select public.grove_manage($1,$2) as data",
+                      [p.action, JSON.stringify(p.payload)],
                     )
-                  ).rows[0].data;
+                  ).rows[0].data
+                : p.action
+                  ? await call(p.action, p.payload)
+                  : (
+                      await db.query(
+                        "select public.grove_chart($1,$2,$3) as data",
+                        [p.tree_id_arg, p.expected ?? null, p.doc ?? null],
+                      )
+                    ).rows[0].data;
       return route.fulfill({ json: result });
     } catch (e) {
       return route.fulfill({
@@ -214,7 +221,7 @@ try {
   await a.getByText("Approve", { exact: true }).click();
   await a.getByText("Approved and added to the tree.").waitFor();
   await b.getByText("Refresh", { exact: true }).click();
-  await b.getByText("Recent decisions").click();
+  await b.getByText("Recent decisions", { exact: true }).click();
   await b.getByText("Approved", { exact: true }).waitFor();
   await b.getByText("Open interactive tree").click();
   await b.locator(".node-group").filter({ hasText: "Corrected" }).waitFor();
@@ -245,6 +252,15 @@ try {
   await b.getByText("Open interactive tree").click();
   await b.locator(".node-group").nth(1).waitFor();
   assert.equal(await b.locator(".node-group").count(), 2);
+  await a.getByText("Decline", { exact: true }).click();
+  await a.getByText("Suggestion declined.").waitFor();
+  await a.reload();
+  await a.getByText("Recent decisions", { exact: true }).click();
+  await a.getByText("Undo decline", { exact: true }).click();
+  await a
+    .getByText("Decision undone. The suggestion is pending again.")
+    .waitFor();
+  await inspectProposal(a, "Heba", true);
   await a.getByText("Decline", { exact: true }).click();
   await a.getByText("Suggestion declined.").waitFor();
   const chartUrl = b.url();
@@ -354,6 +370,19 @@ async function checkCollaboration(owner, b) {
   await c.goto(otherUrl);
   await wife.getByText("Approve", { exact: true }).click();
   await owner.getByText("Approved and added to the tree.").waitFor();
+  owner.once("dialog", (d) => d.accept());
+  await owner.getByText("Undo", { exact: true }).click();
+  await owner
+    .getByText("Decision undone. The suggestion is pending again.")
+    .waitFor();
+  await b.reload();
+  await b.getByRole("link", { name: "My suggestions (1)" }).waitFor();
+  assert.equal(
+    await b.locator(".node-group").filter({ hasText: "Heba" }).count(),
+    0,
+  );
+  await wife.getByText("Approve", { exact: true }).click();
+  await owner.getByText("Approved and added to the tree.").waitFor();
   await b.reload();
   await c.getByText("Open interactive tree").click();
   await owner.getByText("Open interactive tree").click();
@@ -367,7 +396,7 @@ async function checkCollaboration(owner, b) {
     );
   }
   await owner.getByRole("link", { name: "Review suggestions (0)" }).click();
-  await owner.getByText("Recent decisions").click();
+  await owner.getByText("Recent decisions", { exact: true }).click();
   await wife.getByText(/Approved/).waitFor();
   console.log(
     "Spouse proposal withdrawal, privacy, approval and publication to three accounts passed",

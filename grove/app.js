@@ -20,13 +20,15 @@ async function api(action, payload = {}) {
   const r = await db.rpc(
     ["delete_tree", "rename_tree", "duplicate_tree"].includes(action)
       ? "grove_manage"
-      : ["read", "resend"].includes(action)
-        ? "grove_mail"
-        : ["approve", "restore"].includes(action)
-          ? "grove_team"
-          : ["list", "invite", "decline", "withdraw"].includes(action)
-            ? "grove_family"
-            : "grove_api",
+      : ["read", "undo_decision"].includes(action)
+        ? "grove_decision"
+        : action === "resend"
+          ? "grove_mail"
+          : ["approve", "restore"].includes(action)
+            ? "grove_team"
+            : ["list", "invite", "decline", "withdraw"].includes(action)
+              ? "grove_family"
+              : "grove_api",
     { action, payload },
   );
   if (stamp !== epoch) throw Error("Session changed");
@@ -198,6 +200,18 @@ function historyPanel() {
 function suggestions() {
   const { suggestions: items, owner } = data;
   const pending = items.filter((x) => x.status === "Pending");
+  function undoButton(x) {
+    if (!owner) return "";
+    if (x.undo)
+      return button(
+        "undo_decision",
+        x.status === "Approved" ? "Undo approval" : "Undo decline",
+        x.id,
+      );
+    return x.status === "Approved"
+      ? "<p>Undo unavailable. Only the latest chart change can be reversed here, and it needs a saved approval version.</p>"
+      : "";
+  }
   function card(x) {
     const target = `<bdi>${esc(x.target)}</bdi>`;
     const name = `<bdi>${esc(x.name)}</bdi>`;
@@ -208,20 +222,25 @@ function suggestions() {
     const alerts =
       x.status === "Pending" ? warnings(data.document, pending, x) : [];
     return `<div class="change"><small>${x.status}${owner ? " · " + esc(x.email) : ""}</small>
-   <div class="stamp">${when(x.created)}</div>
+   <div class="stamp">${x.decided ? "Decision · " + when(x.decided) : "Submitted · " + when(x.created)}</div>
    <h3>${change}</h3>${alerts.map((w) => `<p class="caution" dir="auto">${esc(w)}</p>`).join("")}${x.note ? "<p dir='auto'>" + esc(x.note) + "</p>" : ""}
    ${
      x.status !== "Pending"
-       ? ""
+       ? undoButton(x)
        : `<div class="cards">
      ${x.stale ? "" : `<a href="tree.html?tree=${encodeURIComponent(tree.id)}&proposal=${encodeURIComponent(x.id)}">Preview change</a>`}
      ${owner ? (x.stale ? "" : button("approve", "Approve", x.id, "primary")) + button("decline", "Decline", x.id) : button("withdraw", "Withdraw", x.id)}
    </div>`
    }</div>`;
   }
-  const history = items.filter((x) => x.status !== "Pending");
+  const history = items
+    .filter((x) => x.status !== "Pending")
+    .sort(
+      (a, b) =>
+        Date.parse(b.decided || b.created) - Date.parse(a.decided || a.created),
+    );
   return `<section class="review" id="suggestions" tabindex="-1"><div class="cards"><h3>${owner ? "Review suggestions" : "My suggestions"} (${pending.length})</h3>${button("open", "Refresh", tree.id)}</div>
- <p>${owner ? "Approval updates the tree for everyone. Refresh to check for new suggestions." : "Select a person in the interactive tree and choose Suggest change. You can have up to 10 pending suggestions. Pending changes appear here until approved. Only approved changes appear on the tree."}</p>
+ <p>${owner ? "Approval updates the tree for everyone. Open Recent decisions to undo a decline or the latest eligible approval." : "Select a person in the interactive tree and choose Suggest change. You can have up to 10 pending suggestions. Pending changes appear here until approved. Only approved changes appear on the tree."}</p>
  ${pending.map(card).join("")}
  ${history.length ? `<details><summary>Recent decisions</summary>${history.map(card).join("")}</details>` : ""}</section>`;
 }
@@ -289,7 +308,7 @@ function render() {
   if (!people.length) {
     main.innerHTML = `${button("home", "← All trees")}
     <h1 dir="auto">${esc(tree.title)}</h1>
-    <p>${owner ? "Owner · You control access" : data.contributor ? "Contributor · Owner approval required" : "Shared with you · View only"}</p>
+    <p>${owner ? "Owner · You’re the admin for this tree. You manage access and review changes." : data.contributor ? "Contributor · Owner approval required" : "Shared with you · View only"}</p>
     ${button("chart", "Open interactive tree", tree.id, "primary")}
     <p id="notice" role="status"></p>
     ${owner || data.contributor ? suggestions() : ""}${owner ? sharing(shares) : ""}${owner ? historyPanel() : ""}`;
@@ -418,6 +437,21 @@ async function run(a, v, p = {}) {
       person: selected,
       ...p,
     };
+    if (a === "undo_decision") {
+      const item = data.suggestions.find((x) => x.id === v);
+      if (!item?.undo || !data.owner) return;
+      if (
+        item.status === "Approved" &&
+        !confirm(
+          "Undo approval for " +
+            item.name +
+            "? This reverses the approved change for everyone and returns the suggestion to Pending.",
+        )
+      )
+        return;
+      args.suggestion = v;
+      args.decision = item.undo;
+    }
     if (a === "restore") {
       if (
         !confirm(
@@ -502,9 +536,20 @@ async function run(a, v, p = {}) {
           restore: "Chart restored. Refresh any other open charts.",
           approve: "Approved and added to the tree.",
           decline: "Suggestion declined.",
+          undo_decision: "Decision undone. The suggestion is pending again.",
           withdraw: "Suggestion withdrawn.",
           revoke: "Access removed.",
         }[a] || "";
+    if (["approve", "decline"].includes(a) && $("notice")) {
+      const item = data.suggestions.find((x) => x.id === v);
+      if (item?.undo)
+        $("notice").insertAdjacentHTML(
+          "afterend",
+          button("undo_decision", "Undo", v),
+        );
+    }
+    if (["approve", "decline", "undo_decision"].includes(a))
+      $("notice")?.scrollIntoView({ block: "nearest" });
   } catch (e) {
     if (
       ["invite", "resend", "refresh-access", "copy"].includes(a) &&

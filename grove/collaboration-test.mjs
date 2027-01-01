@@ -86,7 +86,29 @@ await assert.rejects(
   team("restore", { revision: 3, version: 3 }),
   /Tree changed/,
 );
+const decisions = (action, p) => rpc("grove_decision", action, p);
+const approved = (await decisions("read")).suggestions.find(
+  (x) => x.id === queue[0],
+);
+assert.ok(approved.undo);
+const undo = { revision: 4, suggestion: approved.id, decision: approved.undo };
+await login(2);
+assert.ok((await decisions("read")).suggestions.every((x) => !x.undo));
+await assert.rejects(decisions("undo_decision", undo), /Access denied/);
+await login(1);
+await assert.rejects(
+  decisions("undo_decision", { ...undo, revision: 3 }),
+  /Tree changed/,
+);
 await team("restore", { revision: 4, version: 3 });
+await assert.rejects(
+  decisions("undo_decision", { ...undo, revision: 5 }),
+  /later changes/,
+);
+assert.equal(
+  (await decisions("read")).suggestions.find((x) => x.id === queue[0]).undo,
+  null,
+);
 assert.equal(Object.keys((await family("open")).document.people).length, 1);
 r = await team("read");
 assert.equal(r.shares.length, 2);

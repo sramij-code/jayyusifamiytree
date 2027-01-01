@@ -20,11 +20,13 @@ async function api(action, payload = {}) {
   const r = await db.rpc(
     ["delete_tree", "rename_tree", "duplicate_tree"].includes(action)
       ? "grove_manage"
-      : ["read", "approve", "restore"].includes(action)
-        ? "grove_team"
-        : ["list", "invite", "decline", "withdraw"].includes(action)
-          ? "grove_family"
-          : "grove_api",
+      : ["read", "resend"].includes(action)
+        ? "grove_mail"
+        : ["approve", "restore"].includes(action)
+          ? "grove_team"
+          : ["list", "invite", "decline", "withdraw"].includes(action)
+            ? "grove_family"
+            : "grove_api",
     { action, payload },
   );
   if (stamp !== epoch) throw Error("Session changed");
@@ -36,6 +38,9 @@ async function api(action, payload = {}) {
     );
   return r.data;
 }
+const destinationKey = "grove-email-destination";
+const validDestination = (value) =>
+  /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(value || "");
 function landing() {
   epoch++;
   user = tree = data = selected = null;
@@ -43,6 +48,7 @@ function landing() {
   $("session").innerHTML = "";
   $("account").textContent = "";
   main.innerHTML = `<section class="hero"><article><small>FAMILY TREES</small><h1>A place for every generation.</h1><p>Build a connected family tree. Search in Arabic or English, zoom in and explore each branch.</p>
+ ${db && sessionStorage.getItem(destinationKey) ? "<p>Sign in with the Google account that received your Grove email.</p>" : ""}
  ${db ? button("login", "Continue with Google", "", "primary") + "<p>Sign in to save your interactive trees and invite family.</p>" : ""}<p>Interactive preview · Changes disappear on exit or reload.</p> ${button("build", db ? "Try without saving" : "Build a free tree", "", "primary")} ${button("explore", "Explore a sample tree")}</article>
  <div class="illustration" role="img" aria-label="Sample family tree. Yousef and Layla have three children, Omar, Sami and Maryam. Omar’s children are Khaled and Sara. Sami’s son is Adam. Khaled’s daughter is Nour.">
    <div class="branches">
@@ -68,6 +74,21 @@ async function home(id) {
   $("account").textContent = user.email + " · Free";
   $("session").innerHTML = button("exit", "Sign out");
   trees = await api("list");
+  const destination = sessionStorage.getItem(destinationKey);
+  if (validDestination(destination)) {
+    sessionStorage.removeItem(destinationKey);
+    const entry = trees.find((t) => t.id === destination);
+    if (entry?.role === "invited") {
+      main.innerHTML = `<section><small>FAMILY TREE INVITATION</small><h1 dir="auto">${esc(entry.title)}</h1>
+        <p>Signed in as ${esc(user.email)}. ${entry.contributor ? "As a contributor, you can suggest changes for the owner to approve." : "As a viewer, you can explore this tree."}</p>
+        <div class="cards">${button("accept", "Accept invitation", entry.id, "primary")} ${button("home", "Back to my trees")}</div></section>`;
+      return;
+    }
+    if (entry) id = entry.id;
+    else
+      $("error").textContent =
+        "This link is unavailable for this account. Check the invited Google address or ask the owner for a new invitation.";
+  }
   if (id && trees.some((t) => t.id === id)) {
     tree = trees.find((t) => t.id === id);
     data = await api("read", { tree: id });
@@ -202,6 +223,30 @@ function suggestions() {
  ${pending.map(card).join("")}
  ${history.length ? `<details><summary>Recent decisions</summary>${history.map(card).join("")}</details>` : ""}</section>`;
 }
+function sendOptions(x) {
+  if (x.status !== "Pending") return "";
+  const link = new URL("./?grove=" + tree.id, location.href).href;
+  const body =
+    "You’ve been invited to join a family tree on Grove as a " +
+    x.role.toLowerCase() +
+    ". Sign in with the invited Google account and choose Accept invitation.\n\n" +
+    link +
+    "\n\nThis invitation expires " +
+    new Date(x.expires).toLocaleString() +
+    ".";
+  const compose = /^[^@,;:?%\s]+@[^@,;:?%\s]+$/.test(x.email)
+    ? `<a href="mailto:${esc(encodeURIComponent(x.email).replace("%40", "@"))}?subject=Grove%20family%20tree%20invitation&amp;body=${esc(encodeURIComponent(body))}">Compose email</a>`
+    : "";
+  const resend =
+    data.mailEnabled && !["Queued", "Sending"].includes(x.delivery)
+      ? button(
+          "resend",
+          x.delivery === "Not sent" ? "Send email" : "Resend invitation",
+          x.email,
+        )
+      : "";
+  return `<div class="mail-state">Email · ${esc(x.delivery)}<br>Expires ${when(x.expires)}</div><div class="cards">${resend} ${compose}</div>`;
+}
 function roster(shares) {
   const count = (n, word) => n + " " + word + (n === 1 ? "" : "s");
   const active = shares.filter((x) => x.status === "Accepted");
@@ -214,7 +259,7 @@ function roster(shares) {
      ? `<ul class="members">${shares
          .map(
            (x) => `<li class="cards">
- <div><bdi>${esc(x.email)}</bdi><div class="member-role">${esc(x.role)} · <span class="badge ${x.status.toLowerCase()}">${esc(x.status)}</span></div></div>
+ <div><bdi>${esc(x.email)}</bdi><div class="member-role">${esc(x.role)} · <span class="badge ${x.status.toLowerCase()}">${esc(x.status)}</span></div>${sendOptions(x)}</div>
  ${button("revoke", "Revoke", x.email)}</li>`,
          )
          .join("")}</ul>`
@@ -224,7 +269,7 @@ function roster(shares) {
  ${expired ? "<p>Revoke an expired invitation to invite that email again.</p>" : ""}`;
 }
 function sharing(shares) {
-  const link = new URL("./", location.href).href;
+  const link = new URL("./?grove=" + tree.id, location.href).href;
   return `<section class="sharing" id="access" tabindex="-1" aria-labelledby="access-title">
  <div class="cards"><h3 id="access-title">Contributors & viewers</h3>${button("refresh-access", "Refresh access")}</div>
  <div id="members" aria-live="polite">${roster(shares)}</div>
@@ -234,7 +279,7 @@ function sharing(shares) {
  <label>Access<select name="role"><option value="viewer">Viewer</option><option value="contributor">Contributor</option></select></label>
  <button class="primary">Invite</button></form>
  <p id="access-message" role="status"></p>
- <p>Grove doesn’t send email. Share this link yourself. Your relative has seven days to sign in with the invited Google account and accept.</p>
+ <p>${data.mailEnabled ? "Grove queues invitation emails automatically. Use Refresh access to check delivery." : "Automatic email is off. Choose Compose email and send it from your mail app, or copy the link."} Your relative has seven days to sign in with the invited Google account and accept.</p>
  <div class="cards"><a href="${esc(link)}">${esc(link)}</a> ${button("copy", "Copy link")}</div></div></section>`;
 }
 function render() {
@@ -297,6 +342,7 @@ async function run(a, v, p = {}) {
       const latest = await api("read", { tree: tree.id });
       if (!latest.owner) return await home();
       data.shares = latest.shares;
+      data.mailEnabled = latest.mailEnabled;
       $("members").innerHTML = roster(latest.shares);
       $("access-message").textContent = "Access list refreshed.";
       return;
@@ -318,7 +364,9 @@ async function run(a, v, p = {}) {
       }
     }
     if (a === "copy") {
-      await navigator.clipboard.writeText(new URL("./", location.href).href);
+      await navigator.clipboard.writeText(
+        new URL("./?grove=" + tree.id, location.href).href,
+      );
       $("access-message").textContent = "Link copied.";
       return;
     }
@@ -390,6 +438,17 @@ async function run(a, v, p = {}) {
         return;
       args.queue = items.map((x) => x.id).sort();
     }
+    if (a === "resend") {
+      if (
+        !confirm(
+          "Email the pending invitation to " +
+            v +
+            "? Its expiry date stays the same.",
+        )
+      )
+        return;
+      args.email = v;
+    }
     if (a === "accept") args.tree = v;
     if (["approve", "decline", "withdraw"].includes(a)) args.suggestion = v;
     if (a === "revoke") {
@@ -425,7 +484,9 @@ async function run(a, v, p = {}) {
           entry.role +
           " · " +
           entry.status +
-          ". Send the link below."
+          (entry.delivery === "Queued"
+            ? ". Email queued."
+            : ". Email not sent. Use Compose email or copy the link.")
         : "Refresh access to verify the invitation.";
       $("members").scrollIntoView({ block: "nearest" });
       return;
@@ -433,7 +494,8 @@ async function run(a, v, p = {}) {
     if ($("notice"))
       $("notice").textContent =
         {
-          invite: "Invitation ready. Send the link to your relative.",
+          invite: "Invitation saved. Check access for the status.",
+          resend: "Invitation email queued. Refresh access to check delivery.",
           restore: "Chart restored. Refresh any other open charts.",
           approve: "Approved and added to the tree.",
           decline: "Suggestion declined.",
@@ -441,7 +503,10 @@ async function run(a, v, p = {}) {
           revoke: "Access removed.",
         }[a] || "";
   } catch (e) {
-    if (["invite", "refresh-access", "copy"].includes(a) && $("access-message"))
+    if (
+      ["invite", "resend", "refresh-access", "copy"].includes(a) &&
+      $("access-message")
+    )
       $("access-message").textContent = e.message;
     else $("error").textContent = e.message;
     if (!data && user)
@@ -475,6 +540,13 @@ async function restoreSession() {
   const params = new URLSearchParams(location.search);
   const hash = new URLSearchParams(location.hash.slice(1));
   const code = params.get("code");
+  const destination = params.get("grove");
+  if (validDestination(destination)) {
+    sessionStorage.setItem(destinationKey, destination);
+    history.replaceState(null, "", location.pathname);
+  } else if (!code && !params.has("error") && !hash.has("error")) {
+    sessionStorage.removeItem(destinationKey);
+  }
   const cancelled = params.has("error") || hash.has("error");
   if (code || cancelled) history.replaceState(null, "", location.pathname);
   try {

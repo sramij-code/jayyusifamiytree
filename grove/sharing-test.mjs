@@ -5,7 +5,7 @@ import { url } from "./config.js";
 const browser = await chromium.launch({ executablePath: process.env.CHROME });
 let requests = Promise.resolve();
 const site = "https://grove.test/preview/";
-async function account(i) {
+async function account(i, entry = site) {
   const page = await browser.newPage({
     viewport: { width: Number(process.env.WIDTH) || 1280, height: 840 },
   });
@@ -55,35 +55,42 @@ async function account(i) {
     await previous;
     try {
       await login(i);
-      const result = u.pathname.endsWith("/grove_team")
+      const result = u.pathname.endsWith("/grove_mail")
         ? (
-            await db.query("select public.grove_team($1,$2) as data", [
+            await db.query("select public.grove_mail($1,$2) as data", [
               p.action,
               p.payload,
             ])
           ).rows[0].data
-        : u.pathname.endsWith("/grove_family")
+        : u.pathname.endsWith("/grove_team")
           ? (
-              await db.query("select public.grove_family($1,$2) as data", [
+              await db.query("select public.grove_team($1,$2) as data", [
                 p.action,
                 p.payload,
               ])
             ).rows[0].data
-          : u.pathname.endsWith("/grove_manage")
+          : u.pathname.endsWith("/grove_family")
             ? (
-                await db.query("select public.grove_manage($1,$2) as data", [
+                await db.query("select public.grove_family($1,$2) as data", [
                   p.action,
-                  JSON.stringify(p.payload),
+                  p.payload,
                 ])
               ).rows[0].data
-            : p.action
-              ? await call(p.action, p.payload)
-              : (
-                  await db.query(
-                    "select public.grove_chart($1,$2,$3) as data",
-                    [p.tree_id_arg, p.expected ?? null, p.doc ?? null],
-                  )
-                ).rows[0].data;
+            : u.pathname.endsWith("/grove_manage")
+              ? (
+                  await db.query("select public.grove_manage($1,$2) as data", [
+                    p.action,
+                    JSON.stringify(p.payload),
+                  ])
+                ).rows[0].data
+              : p.action
+                ? await call(p.action, p.payload)
+                : (
+                    await db.query(
+                      "select public.grove_chart($1,$2,$3) as data",
+                      [p.tree_id_arg, p.expected ?? null, p.doc ?? null],
+                    )
+                  ).rows[0].data;
       return route.fulfill({ json: result });
     } catch (e) {
       return route.fulfill({
@@ -94,9 +101,9 @@ async function account(i) {
       release();
     }
   });
-  await page.goto(site);
+  await page.goto(entry);
   await page.getByText("Continue with Google").click();
-  await page.getByText("Your library").waitFor();
+  if (entry === site) await page.getByText("Your library").waitFor();
   return page;
 }
 try {
@@ -120,7 +127,13 @@ try {
   await a.getByLabel("Google email").fill("b@example.org");
   await a.getByText("Invite", { exact: true }).click();
   await a.locator("#members .pending").waitFor();
-  const b = await account(2);
+  const url = await a.locator(".sharing a[href^=https]").getAttribute("href");
+  const draft = await a
+    .getByRole("link", { name: "Compose email" })
+    .getAttribute("href");
+  assert.ok(decodeURIComponent(draft).includes(url));
+  const b = await account(2, url);
+  await b.getByText(/FAMILY TREE INVITATION/i).waitFor();
   await b.getByText(/Accept invitation/).click();
   await b.getByText("Open interactive tree").click();
   await b.locator(".node-group").nth(1).waitFor();

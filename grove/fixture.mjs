@@ -14,6 +14,7 @@ await db.exec(readFileSync("chart.sql", "utf8"));
 await db.exec(readFileSync("manage.sql", "utf8"));
 await db.exec(readFileSync("family.sql", "utf8"));
 await db.exec(readFileSync("collaboration.sql", "utf8"));
+await db.exec(readFileSync("mail.sql", "utf8"));
 const login = (i) =>
   db.exec(`set role authenticated;set test.identity='${uid(i)}'`);
 const call = async (a, p = {}) =>

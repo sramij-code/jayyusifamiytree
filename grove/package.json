@@ -8,7 +8,7 @@
   },
   "scripts": {
     "build": "node build.mjs",
-    "test": "node test.mjs && node family-test.mjs && node collaboration-test.mjs",
+    "test": "node test.mjs && node family-test.mjs && node collaboration-test.mjs && node mail-test.mjs",
     "browser": "node browser.mjs",
     "build:production": "node build.mjs --production",
     "test:auth": "node auth-test.mjs",

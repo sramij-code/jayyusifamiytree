@@ -446,3 +446,8 @@ dialog form div {
     flex-basis: 100%;
   }
 }
+.mail-state {
+  font-size: 14px;
+  color: #506861;
+  margin: 6px 0 12px;
+}

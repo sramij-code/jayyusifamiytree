@@ -106,6 +106,38 @@ async function account(i, entry = site) {
   if (entry === site) await page.getByText("Your library").waitFor();
   return page;
 }
+async function inspectProposal(page, label, spouse = false) {
+  const card = page
+    .locator(".review .change")
+    .filter({ has: page.locator("h3").filter({ hasText: label }) });
+  await card.getByRole("link", { name: "Preview change" }).click();
+  const proposed = page.locator(".node-group.pending-change");
+  await proposed.filter({ hasText: label }).waitFor();
+  await proposed.getByText("Pending approval").waitFor();
+  await page.getByText(/Read-only preview/).waitFor();
+  for (const selector of ["#undo", "#suggest", "#btn-add-relative"])
+    assert.equal(await page.locator(selector).isVisible(), false);
+  if (spouse) {
+    const original = page
+      .locator(".node-group")
+      .filter({ hasText: "Corrected" });
+    const wife = await proposed.boundingBox(),
+      husband = await original.boundingBox();
+    assert.ok(
+      Math.abs(wife.y - husband.y) < 2 &&
+        Math.abs(wife.x - husband.x) > wife.width - 2,
+    );
+    for (const box of [wife, husband])
+      assert.ok(
+        box.x >= 0 && box.x + box.width <= page.viewportSize().width + 1,
+      );
+  }
+  await page.getByRole("button", { name: "Fit tree" }).click();
+  const previewUrl = page.url();
+  await page.getByText("← Back to suggestions").click();
+  await card.getByRole("link", { name: "Preview change" }).waitFor();
+  return previewUrl;
+}
 try {
   const a = await account(1);
   await a.getByLabel("New tree name").fill("Cedar");
@@ -178,6 +210,7 @@ try {
   assert.equal(await b.locator("#members").count(), 0);
   await a.getByText("Refresh", { exact: true }).click();
   await a.getByText("Review suggestions (1)").waitFor();
+  await inspectProposal(a, "Corrected");
   await a.getByText("Approve", { exact: true }).click();
   await a.getByText("Approved and added to the tree.").waitFor();
   await b.getByText("Refresh", { exact: true }).click();
@@ -199,6 +232,7 @@ try {
     .filter({ hasText: "Add Heba as wife of Corrected" })
     .waitFor();
   assert.equal(await b.getByText("Approve", { exact: true }).count(), 0);
+  await inspectProposal(b, "Heba", true);
   await a.getByText("Refresh access").click();
   await a.getByText("Review suggestions (1)").waitFor();
   await a.getByText("Open interactive tree").click();
@@ -207,11 +241,17 @@ try {
     .locator(".review .change")
     .filter({ hasText: "Add Heba as wife of Corrected" })
     .waitFor();
+  const oldPreview = await inspectProposal(a, "Heba", true);
   await b.getByText("Open interactive tree").click();
   await b.locator(".node-group").nth(1).waitFor();
   assert.equal(await b.locator(".node-group").count(), 2);
   await a.getByText("Decline", { exact: true }).click();
   await a.getByText("Suggestion declined.").waitFor();
+  const chartUrl = b.url();
+  await b.goto(oldPreview);
+  await b.getByText(/preview is no longer available/).waitFor();
+  assert.equal(await b.locator(".node-group").count(), 0);
+  await b.goto(chartUrl);
   await b.reload();
   await b.locator(".node-group").nth(1).waitFor();
   assert.equal(await b.locator(".node-group").count(), 2);
@@ -304,6 +344,14 @@ async function checkCollaboration(owner, b) {
   const wife = owner
     .locator(".review .change")
     .filter({ hasText: "Add Heba as wife of Corrected" });
+  const privateLink = await wife
+    .getByRole("link", { name: "Preview change" })
+    .getAttribute("href");
+  const otherUrl = c.url();
+  await c.goto(new URL(privateLink, site).href);
+  await c.getByText(/preview is no longer available/).waitFor();
+  assert.equal(await c.getByText(/Heba/).count(), 0);
+  await c.goto(otherUrl);
   await wife.getByText("Approve", { exact: true }).click();
   await owner.getByText("Approved and added to the tree.").waitFor();
   await b.reload();
@@ -346,6 +394,7 @@ async function checkCollaboration(owner, b) {
     await owner.getByText(/Possible duplicate suggestion/).count(),
     2,
   );
+  await inspectProposal(owner, "Layla");
   for (const p of [b, c]) {
     await p.locator("#library").click();
     await p.getByText("My suggestions (2)").waitFor();

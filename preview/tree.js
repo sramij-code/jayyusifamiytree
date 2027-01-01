@@ -46,7 +46,37 @@ function undoPreview() {
 function person(id, name, generation, gender = "male") {
   familyData.people[id] = { id, name, generation, gender };
 }
-function start(sample) {
+// Mirror family.sql on the in-memory copy only. Adding a spouse does not
+// assign parentage to children of a different partnership.
+function previewChange(item) {
+  const { people, partnerships } = familyData;
+  const target = people[item.person];
+  const id = item.kind === "rename" ? item.person : "pending-" + item.id;
+  const frame = new Set([item.person, id]);
+  if (item.kind === "rename") target.name = item.name;
+  else {
+    const wife = item.kind === "wife";
+    person(
+      id,
+      item.name,
+      target.generation + (wife ? 0 : 1),
+      item.kind === "son" ? "male" : "female",
+    );
+    if (item.pair) {
+      const pair = partnerships.find((p) => p.id === item.pair);
+      pair.children.push(id);
+      for (const parent of pair.partners) if (parent) frame.add(parent);
+    } else {
+      partnerships.push({
+        id: "pair-" + item.id,
+        partners: [item.person, wife ? id : null],
+        children: wife ? [] : [id],
+      });
+    }
+  }
+  return { id, frame: [...frame] };
+}
+function start(sample, preview) {
   initState();
   if (sample) {
     state.visibleNodes = new Set(Object.keys(state.people));
@@ -80,9 +110,28 @@ function start(sample) {
     undo: undoPreview,
   }))
     byId(id).addEventListener("click", fn);
+  if (preview) {
+    // Reapply the marker whenever expand/collapse redraws the chart.
+    const draw = renderNodes;
+    renderNodes = (...args) => {
+      draw(...args);
+      d3.select("#nodes-layer")
+        .selectAll(".node-group")
+        .filter((d) => d.id === preview.id)
+        .classed("pending-change", true)
+        .select(".node-sub-text")
+        .text("Pending approval");
+    };
+  }
   render(false);
   renderSearchResults("", byId("search-results"));
-  requestAnimationFrame(() => fitToNodes([...state.visibleNodes], false));
+  requestAnimationFrame(() =>
+    fitToNodes(
+      preview?.frame ?? [...state.visibleNodes],
+      false,
+      preview ? 18 : 48,
+    ),
+  );
   if (!sample) {
     state.selectedNodeId = "p1";
     showNodePanel("p1");
@@ -104,12 +153,13 @@ function firstAncestor() {
 if (cloud) {
   document.body.classList.remove("propose-mode");
   byId("modal-name").maxLength = 100;
-  cloud.open((documentData, owner) => {
+  cloud.open((documentData, owner, suggestion) => {
     if (owner) document.body.classList.add("propose-mode");
     byId("undo").hidden = !owner;
     if (documentData) {
       familyData.people = documentData.people;
       familyData.partnerships = documentData.partnerships;
+      if (suggestion) return start(true, previewChange(suggestion));
       start(true);
       if (cloud.contributor) enableSuggestions();
       if (owner || cloud.contributor) {

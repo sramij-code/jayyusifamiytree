@@ -37,7 +37,10 @@ let html = source
   .replace(/<!--[^]*?-->/g, "")
   .replace(/<title>.*?<\/title>/, "<title>Grove · شجرة العائلة</title>")
   .replace("آل الجيوسي · Archive 1999", "Grove · شجرة العائلة")
-  .replace("1747 RECORDS FOUND", "TEMPORARY PREVIEW")
+  .replace(
+    "<div>&gt; 1747 RECORDS FOUND</div>",
+    '<div id="tree-mode">&gt; TEMPORARY PREVIEW</div>',
+  )
   .replace("آل الجيوسي · JAYYOUSI FAMILY", "GROVE")
   .replace("<body>", '<body class="propose-mode">');
 html = html.replace(
@@ -64,6 +67,10 @@ html += `
   #review-link {padding-inline:7px}
   #propose-bar:has(#review-link:not([hidden])) #sync {order:5;flex-basis:100%}
 }
+.review-preview #propose-bar {background:#fff2d5;color:#563b09;font:600 14px/1.4 system-ui;min-height:48px}
+.review-preview #sync {max-height:22vh;overflow:auto}
+.review-preview .pending-change .node-rect {fill:#fff2d5!important;stroke:#a56709!important;stroke-width:2px!important;stroke-dasharray:5 3}
+.review-preview .pending-change .node-sub-text {fill:#754409!important;font:bold 10px system-ui}
 #suggest {background:#154e41;color:white}
 #suggestion {margin:auto;padding:22px;border:0;border-radius:18px;width:min(94vw,410px);color:#193c35;background:#fffefa;font:16px/1.5 system-ui;overflow-wrap:anywhere}
 #suggestion::backdrop {background:#102c2870}

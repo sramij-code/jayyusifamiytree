@@ -1,18 +1,31 @@
 import { existing } from "./review.js";
 import { db } from "./client.js";
 const tid = new URLSearchParams(location.search).get("tree");
+const proposal = new URLSearchParams(location.search).get("proposal");
 if (tid) {
   const status = document.getElementById("sync"),
     retry = document.getElementById("retry"),
     back = document.getElementById("library");
   back.href = "./?manage=" + encodeURIComponent(tid);
   back.textContent = "← Tree & sharing";
+  if (proposal !== null) {
+    back.href += "#suggestions";
+    back.textContent = "← Back to suggestions";
+    document.body.classList.remove("propose-mode");
+    document.getElementById("undo").hidden = true;
+  }
   let revision,
     userId,
     pending,
     saving = false,
     stopped = false;
   const message = (text) => (status.textContent = text);
+  function fitToolbar() {
+    const bar = document.getElementById("propose-bar");
+    new ResizeObserver(() => {
+      document.getElementById("app").style.paddingTop = bar.offsetHeight + "px";
+    }).observe(bar);
+  }
   function leave() {
     stopped = true;
     document.body.replaceChildren(back);
@@ -155,7 +168,7 @@ if (tid) {
       refreshCount();
     },
     save(doc) {
-      if (this.owner && !stopped) {
+      if (proposal === null && this.owner && !stopped) {
         pending = structuredClone(doc);
         flush();
       }
@@ -180,6 +193,50 @@ if (tid) {
         if (error) throw error;
         if (stopped) return;
         revision = data.revision;
+        document.getElementById("tree-mode").textContent = "> PRIVATE TREE";
+        if (proposal !== null) {
+          // Never enable owner editing, autosave or presence in an inspection view.
+          const { data: details, error: readError } = await db.rpc(
+            "grove_team",
+            {
+              action: "read",
+              payload: { tree: tid },
+            },
+          );
+          if (stopped) return;
+          if (readError) throw readError;
+          const item = details.suggestions.find((x) => x.id === proposal);
+          if (
+            !item ||
+            item.status !== "Pending" ||
+            item.stale ||
+            !data.document ||
+            details.revision !== revision
+          ) {
+            message(
+              "This preview is no longer available. Return to suggestions for the latest status.",
+            );
+            return;
+          }
+          document.body.classList.add("review-preview");
+          document.getElementById("tree-mode").textContent = "> PENDING CHANGE";
+          const description =
+            item.kind === "rename"
+              ? item.target + " → " + item.name
+              : item.name +
+                " · " +
+                item.kind +
+                " of " +
+                item.target +
+                (item.other ? " and " + item.other : "");
+          message("Pending · " + description + " · Read-only preview");
+          fitToolbar();
+          ready(structuredClone(data.document), false, item);
+          document.addEventListener("visibilitychange", () => {
+            if (!document.hidden && !stopped) location.reload();
+          });
+          return;
+        }
         this.owner = data.owner;
         if (data.owner) {
           back.textContent = "← Sharing & contributors";
@@ -205,11 +262,7 @@ if (tid) {
           refreshCount();
           document.addEventListener("visibilitychange", refreshCount);
           setInterval(refreshCount, 30000);
-          const bar = document.getElementById("propose-bar");
-          new ResizeObserver(() => {
-            document.getElementById("app").style.paddingTop =
-              bar.offsetHeight + "px";
-          }).observe(bar);
+          fitToolbar();
         }
         ready(data.document, data.owner);
         if (!data.owner) {

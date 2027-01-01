@@ -213,9 +213,10 @@ function suggestions() {
    ${
      x.status !== "Pending"
        ? ""
-       : owner
-         ? `<div class="cards">${x.stale ? "" : button("approve", "Approve", x.id, "primary")} ${button("decline", "Decline", x.id)} <a href="tree.html?tree=${encodeURIComponent(tree.id)}&focus=${encodeURIComponent(x.person)}" target="_blank" rel="noopener">View person ↗</a></div>`
-         : button("withdraw", "Withdraw", x.id)
+       : `<div class="cards">
+     ${x.stale ? "" : `<a href="tree.html?tree=${encodeURIComponent(tree.id)}&proposal=${encodeURIComponent(x.id)}">Preview change</a>`}
+     ${owner ? (x.stale ? "" : button("approve", "Approve", x.id, "primary")) + button("decline", "Decline", x.id) : button("withdraw", "Withdraw", x.id)}
+   </div>`
    }</div>`;
   }
   const history = items.filter((x) => x.status !== "Pending");

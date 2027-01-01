@@ -3,6 +3,7 @@ import { db, login, call, uid } from "./fixture.mjs";
 import assert from "node:assert/strict";
 import { url } from "./config.js";
 const browser = await chromium.launch({ executablePath: process.env.CHROME });
+let requests = Promise.resolve();
 const site = "https://grove.test/preview/";
 async function account(i) {
   const page = await browser.newPage({
@@ -29,7 +30,12 @@ async function account(i) {
         json: {
           user: {
             id: uid(i),
-            email: i === 1 ? "a@example.org" : "b@example.org",
+            email:
+              i === 1
+                ? "a@example.org"
+                : i === 5
+                  ? "e@example.org"
+                  : "b@example.org",
           },
           access_token: "test" + i,
           refresh_token: "test",
@@ -40,37 +46,52 @@ async function account(i) {
     if (!u.pathname.includes("/rpc/")) return route.abort();
     assert.equal(req.headers().authorization, "Bearer test" + i);
     const p = req.postDataJSON();
+    // PGlite uses a single session. Keep each test identity bound to its own query.
+    const previous = requests;
+    let release;
+    requests = new Promise((resolve) => {
+      release = resolve;
+    });
+    await previous;
     try {
       await login(i);
-      const result = u.pathname.endsWith("/grove_family")
+      const result = u.pathname.endsWith("/grove_team")
         ? (
-            await db.query("select public.grove_family($1,$2) as data", [
+            await db.query("select public.grove_team($1,$2) as data", [
               p.action,
               p.payload,
             ])
           ).rows[0].data
-        : u.pathname.endsWith("/grove_manage")
+        : u.pathname.endsWith("/grove_family")
           ? (
-              await db.query("select public.grove_manage($1,$2) as data", [
+              await db.query("select public.grove_family($1,$2) as data", [
                 p.action,
-                JSON.stringify(p.payload),
+                p.payload,
               ])
             ).rows[0].data
-          : p.action
-            ? await call(p.action, p.payload)
-            : (
-                await db.query("select public.grove_chart($1,$2,$3) as data", [
-                  p.tree_id_arg,
-                  p.expected ?? null,
-                  p.doc ?? null,
+          : u.pathname.endsWith("/grove_manage")
+            ? (
+                await db.query("select public.grove_manage($1,$2) as data", [
+                  p.action,
+                  JSON.stringify(p.payload),
                 ])
-              ).rows[0].data;
+              ).rows[0].data
+            : p.action
+              ? await call(p.action, p.payload)
+              : (
+                  await db.query(
+                    "select public.grove_chart($1,$2,$3) as data",
+                    [p.tree_id_arg, p.expected ?? null, p.doc ?? null],
+                  )
+                ).rows[0].data;
       return route.fulfill({ json: result });
     } catch (e) {
       return route.fulfill({
         status: 400,
         json: { code: e.code, message: e.message },
       });
+    } finally {
+      release();
     }
   });
   await page.goto(site);
@@ -100,8 +121,8 @@ try {
   await b.getByText("Open interactive tree").click();
   await b.locator(".node-group").nth(1).waitFor();
   assert.equal(await b.locator("#btn-add-relative").isVisible(), false);
-  await a.getByText("Revoke").click();
-  await a.getByText("Revoke").waitFor({ state: "detached" });
+  await a.getByText("Revoke", { exact: true }).click();
+  await a.getByText("Revoke", { exact: true }).waitFor({ state: "detached" });
   await b.reload();
   await b.getByText(/Unable to open tree/).waitFor();
   await a.getByLabel("Google email").fill("b@example.org");
@@ -140,6 +161,7 @@ try {
   await b.reload();
   await b.locator(".node-group").nth(1).waitFor();
   assert.equal(await b.locator(".node-group").count(), 2);
+  await checkCollaboration(a, b);
   await checkLibrary(a);
   console.log(
     "Owner save, reload, invite, viewer read, revocation and contributor review passed",
@@ -179,4 +201,80 @@ async function checkLibrary(page) {
   await field.fill("Renamed");
   await click("Delete tree");
   await page.getByText(/2 of 3 trees used/).waitFor();
+}
+
+async function checkCollaboration(owner, b) {
+  await owner.getByLabel("Google email").fill("e@example.org");
+  await owner.locator("select[name=role]").selectOption("contributor");
+  await owner.getByText("Invite", { exact: true }).click();
+  await owner.getByText(/e@example.org · Contributor · Pending/).waitFor();
+  const c = await account(5);
+  await c.getByText(/Accept invitation/).click();
+  await c.getByText("Open interactive tree").click();
+  await b.reload();
+  async function propose(page, kind, name) {
+    await page.locator(".node-group").first().click();
+    await page.locator("#suggest").click();
+    await page.locator("#suggestion select[name=kind]").selectOption(kind);
+    await page.locator("#suggestion input[name=name]").fill(name);
+  }
+  async function submit(page) {
+    await page.getByText("Send for review").click();
+    await page.getByText("Sent for owner review").waitFor();
+  }
+  await Promise.all([
+    propose(b, "rename", "Name B"),
+    propose(c, "rename", "Name C"),
+  ]);
+  await Promise.race(
+    [b, c].map((p) =>
+      p.locator("#suggestion .also-here").waitFor({ timeout: 14000 }),
+    ),
+  );
+  await Promise.all([submit(b), submit(c)]);
+  await Promise.all([
+    propose(b, "daughter", "Layla"),
+    propose(c, "daughter", "Laila"),
+  ]);
+  await Promise.all([submit(b), submit(c)]);
+  await owner.getByText("Refresh", { exact: true }).click();
+  await owner.getByText("Review suggestions (4)").waitFor();
+  assert.equal(await owner.getByText(/Competing name corrections/).count(), 2);
+  assert.equal(
+    await owner.getByText(/Possible duplicate suggestion/).count(),
+    2,
+  );
+  for (const p of [b, c]) {
+    await p.locator("#library").click();
+    await p.getByText("My suggestions (2)").waitFor();
+    assert.equal(await p.locator(".timeline").count(), 0);
+  }
+  owner.once("dialog", (d) => d.accept());
+  await owner
+    .locator(".review .change")
+    .filter({ hasText: "Add Layla" })
+    .getByText("Approve", { exact: true })
+    .click();
+  await owner.getByText("Approved and added to the tree.").waitFor();
+  await owner
+    .getByText(/Similar name already in this branch/)
+    .first()
+    .waitFor();
+  await owner.getByText(/Recent activity/).click();
+  await owner
+    .locator(".timeline")
+    .getByText(/Suggested · daughter/)
+    .first()
+    .waitFor();
+  await owner.getByText(/Previous versions/).click();
+  owner.once("dialog", (d) => d.accept());
+  await owner.getByText("Restore", { exact: true }).first().click();
+  await owner.getByText(/Chart restored/).waitFor();
+  assert.equal(await owner.getByText("Approve", { exact: true }).count(), 0);
+  await b.getByText("Open interactive tree").click();
+  await b.locator(".node-group").nth(1).waitFor();
+  assert.equal(await b.locator(".node-group").count(), 2);
+  console.log(
+    "Two simultaneous contributors, presence, conflicts, duplicates, activity and restore passed",
+  );
 }

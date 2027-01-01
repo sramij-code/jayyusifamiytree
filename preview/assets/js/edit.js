@@ -281,7 +281,7 @@ function startEditName(personId) {
   if (existing) existing.remove();
 
   const input = document.createElement('input');
-  input.id = 'inline-name-editor';
+  input.id = 'inline-name-editor'; input.dataset.person = personId;
   input.type = 'text';
   input.value = person.name;
   input.style.left   = (rect.left - svgRect.left) + 'px';

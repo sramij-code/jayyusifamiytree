@@ -112,6 +112,20 @@ if (cloud) {
       familyData.partnerships = documentData.partnerships;
       start(true);
       if (cloud.contributor) enableSuggestions();
+      if (owner || cloud.contributor) {
+        const here = document.createElement("span");
+        here.className = "also-here";
+        here.hidden = true;
+        here.dir = "ltr";
+        byId("panel-name").after(here);
+        cloud.track(
+          () =>
+            byId("inline-name-editor")?.dataset.person ||
+            state._modalTargetId ||
+            state.selectedNodeId ||
+            null,
+        );
+      }
       const focus = new URLSearchParams(location.search).get("focus");
       if (focus && Object.hasOwn(state.people, focus)) {
         state.selectedNodeId = focus;
@@ -159,11 +173,13 @@ function enableSuggestions() {
     dialog.innerHTML = `<form>
   <h2 id="suggest-title">Suggest a change</h2>
   <p>For <bdi></bdi> · Only the owner can approve changes.</p>
+  <p class="also-here" hidden></p>
   <label>Change<select name="kind">
   <option value="son">Add son</option><option value="daughter">Add daughter</option>
   <option value="rename">Correct name</option></select></label>
   <label>Other parent<select name="pair" required></select></label>
   <label>Name<input dir="auto" required maxlength="100" name="name"></label>
+  <p id="existing" role="status" hidden></p>
   <label>Note for the owner (optional)<input dir="auto" maxlength="300" name="note"></label>
   <p role="alert"></p><button type="button">Cancel</button> <button type="submit">Send for review</button></form>`;
     document.body.append(dialog);
@@ -189,6 +205,19 @@ function enableSuggestions() {
       );
     };
     kind.onchange();
+    form.oninput = () => {
+      const names = cloud.existing(state, {
+        person: target,
+        name: form.elements.namedItem("name").value,
+        kind: kind.value,
+      });
+      byId("existing").hidden = !names.length;
+      byId("existing").textContent = names.length
+        ? "Similar name in this branch · " +
+          names.join(", ") +
+          ". Check before sending."
+        : "";
+    };
     const [cancel, send] = form.querySelectorAll("button");
     cancel.onclick = () => dialog.close();
     dialog.onclose = () => dialog.remove();

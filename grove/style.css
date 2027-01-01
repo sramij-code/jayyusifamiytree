@@ -357,3 +357,33 @@ dialog form div {
 .sharing select {
   width: 100%;
 }
+.timeline {
+  overflow-wrap: anywhere;
+}
+.timeline h3 {
+  font:
+    normal 26px Georgia,
+    serif;
+  margin: 0;
+}
+.timeline details {
+  padding: 14px 0;
+  border-top: 1px solid #d8ddd4;
+  border-radius: 0;
+}
+.timeline .cards {
+  justify-content: space-between;
+}
+.timeline small,
+.stamp {
+  font-size: 14px;
+  letter-spacing: normal;
+  color: #506861;
+}
+.caution {
+  background: #fff2d5;
+  color: #714715;
+  border-left: 4px solid #af7628;
+  padding: 12px;
+  border-radius: 6px;
+}

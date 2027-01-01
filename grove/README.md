@@ -1,6 +1,6 @@
 # Grove | Private family trees
 
-Grove runs alongside the public Jayyusi viewer. The schema, chart, manage and family migrations are installed in jioussyfamilytree. Signed-in charts autosave through grove_chart. Guest changes disappear on reload. See [launch status](../GROVE_STATUS.md) for live login verification and remaining checks.
+Grove runs alongside the public Jayyusi viewer. The schema, chart, manage, family and collaboration migrations are installed in jioussyfamilytree. Signed-in charts autosave through grove_chart. Guest changes disappear on reload. See [launch status](../GROVE_STATUS.md) for live login verification and remaining checks.
 
 ## Product decisions
 

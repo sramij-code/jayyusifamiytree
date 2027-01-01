@@ -70,3 +70,13 @@ The [family migration](grove/family.sql) was applied once on the shared project.
 4. Revocation clears that recipient’s pending suggestions and decision history. Approved edits remain. Copies start private with no review queue.
 
 The limits are 10 pending per contributor and 50 per tree. The feature applies to interactive trees. Older list trees support viewers only. Tests use local Postgres and two simulated Google accounts. Live verification with two different Google accounts is still pending.
+
+## Multi-contributor review and recovery
+
+[collaboration.sql](grove/collaboration.sql) was installed once after family.sql. Anonymous grove_team calls returned HTTP 401. History starts at installation. Preexisting charts get their first recovery point when next changed.
+
+- Review suggestions highlights competing corrections, stale targets, potential duplicates in the same branch and changes that could invalidate other suggestions. The owner can confirm a warning after checking the family. Name matching uses spelling and diacritics. It does not establish identity or transliterate between scripts. There is no automatic merge.
+- Approval rechecks the pending list and tree revision. Refresh the review page when prompted. Changes and restores apply atomically. Contributors can work in parallel without exclusive editing locks.
+- Tree & sharing → History & recovery is owner-only. The last 200 activity events include names, actor emails and timestamps. The most recent 10 previous chart versions include the time replaced, person count and a summary of the change. Restoring keeps the tree title, access list and activity. Pending suggestions become stale and must be resubmitted. A restore that changes the chart creates a recovery point itself. Deleting a tree also deletes this history.
+- Presence shows only a count for owners and contributors on the same person. Active selections refresh about every eight seconds. Hidden or idle tabs stop reporting and unrefreshed indicators expire after 25 seconds. Revoking access clears presence and the suggestion list for that account. Owner activity and saved chart versions remain subject to the limits above.
+- Local browser checks use an owner and two independent simulated contributor accounts on desktop and mobile. A separate local PostgreSQL 17 test with independent connections verified simultaneous submission, competing approvals, queue changes and restore racing with a chart save. Real multi-account Google testing remains outstanding.

@@ -45,7 +45,9 @@ const pair = document.partnerships[0].id;
 await login(2);
 await suggest("daughter", "D", 3, pair);
 await suggest("rename", "New", 3);
-await decision("withdraw");
+await family("withdraw", {
+  suggestion: (await read()).suggestions.find((x) => x.name === "New").id,
+});
 await login(1);
 await decision("approve");
 const saved = (await family("open")).document;

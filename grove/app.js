@@ -1,3 +1,4 @@
+import { warnings } from "./review.js";
 import { db } from "./client.js";
 const $ = (id) => document.getElementById(id),
   main = $("main");
@@ -19,11 +20,11 @@ async function api(action, payload = {}) {
   const r = await db.rpc(
     ["delete_tree", "rename_tree", "duplicate_tree"].includes(action)
       ? "grove_manage"
-      : ["list", "read", "invite", "approve", "decline", "withdraw"].includes(
-            action,
-          )
-        ? "grove_family"
-        : "grove_api",
+      : ["read", "approve", "restore"].includes(action)
+        ? "grove_team"
+        : ["list", "invite", "decline", "withdraw"].includes(action)
+          ? "grove_family"
+          : "grove_api",
     { action, payload },
   );
   if (stamp !== epoch) throw Error("Session changed");
@@ -160,6 +161,18 @@ async function manage(action, id) {
   dialog.showModal();
   input.select();
 }
+const when = (time) => esc(new Date(time).toLocaleString());
+function historyPanel() {
+  const { versions, activity } = data;
+  return `<section class="timeline">
+ <h3>History & recovery</h3>
+ <details id="versions"><summary>Previous versions (${versions.length})</summary>
+ <p>Up to 10 previous charts are kept. Restoring changes people and relationships for everyone. Tree access and the tree name stay the same.</p>
+ ${versions.map((v) => `<div class="change cards"><div>Version ${v.revision} · ${v.size === 1 ? "1 person" : v.size + " people"}<br>Before <bdi>${esc(v.change)}</bdi><br><small>Replaced ${when(v.time)}</small></div>${button("restore", "Restore", v.revision)}</div>`).join("") || "Previous versions will appear after your next edit."}</details>
+ <details><summary>Recent activity (${activity.length})</summary>
+ <p>Last 200 events · Visible only to you</p>
+ ${activity.map((e) => `<div class="change"><small>${when(e.time)} · ${esc(e.actor)}</small><p dir="auto">${esc(e.details)}</p></div>`).join("")}</details></section>`;
+}
 function suggestions() {
   const { suggestions: items, owner } = data;
   const pending = items.filter((x) => x.status === "Pending");
@@ -170,13 +183,16 @@ function suggestions() {
       x.kind === "rename"
         ? `Rename ${target} to ${name}`
         : `Add ${name} as ${x.kind} of ${target}${x.other ? " and <bdi>" + esc(x.other) + "</bdi>" : ""}`;
+    const alerts =
+      x.status === "Pending" ? warnings(data.document, pending, x) : [];
     return `<div class="change"><small>${x.status}${owner ? " · " + esc(x.email) : ""}</small>
-   <h3>${change}</h3>${x.note ? "<p dir='auto'>" + esc(x.note) + "</p>" : ""}
+   <div class="stamp">${when(x.created)}</div>
+   <h3>${change}</h3>${alerts.map((w) => `<p class="caution" dir="auto">${esc(w)}</p>`).join("")}${x.note ? "<p dir='auto'>" + esc(x.note) + "</p>" : ""}
    ${
      x.status !== "Pending"
        ? ""
        : owner
-         ? `<div class="cards">${button("approve", "Approve", x.id, "primary")} ${button("decline", "Decline", x.id)} <a href="tree.html?tree=${encodeURIComponent(tree.id)}&focus=${encodeURIComponent(x.person)}" target="_blank" rel="noopener">View person ↗</a></div>`
+         ? `<div class="cards">${x.stale ? "" : button("approve", "Approve", x.id, "primary")} ${button("decline", "Decline", x.id)} <a href="tree.html?tree=${encodeURIComponent(tree.id)}&focus=${encodeURIComponent(x.person)}" target="_blank" rel="noopener">View person ↗</a></div>`
          : button("withdraw", "Withdraw", x.id)
    }</div>`;
   }
@@ -189,7 +205,7 @@ function suggestions() {
 function sharing(shares) {
   const link = new URL("./", location.href).href;
   return `<section class="sharing"><h3>Share with family</h3>
- <p>Everyone invited can see the entire tree. Contributors can suggest changes. Only you can publish them.</p>
+ <p>Everyone invited can see the entire tree. Contributors can suggest changes. Only you can publish them. Owners and contributors see a count when working on the same person.</p>
  <form data-act="invite"><label>Google email<input name="email" type="email" maxlength="254" required></label>
  <label>Access<select name="role"><option value="viewer">Viewer</option><option value="contributor">Contributor</option></select></label>
  <button class="primary">Invite</button></form>
@@ -205,7 +221,7 @@ function render() {
     <p>${owner ? "Owner · You control access" : data.contributor ? "Contributor · Owner approval required" : "Shared with you · View only"}</p>
     ${button("chart", "Open interactive tree", tree.id, "primary")}
     <p id="notice" role="status"></p>
-    ${owner || data.contributor ? suggestions() : ""}${owner ? sharing(shares) : ""}`;
+    ${owner || data.contributor ? suggestions() : ""}${owner ? sharing(shares) + historyPanel() : ""}`;
     return;
   }
   const person = people.find((x) => x.id === selected) || people[0];
@@ -293,6 +309,29 @@ async function run(a, v, p = {}) {
       person: selected,
       ...p,
     };
+    if (a === "restore") {
+      if (
+        !confirm(
+          "Restore chart version " +
+            v +
+            " for everyone? Your current chart will be saved as a previous version. Pending suggestions will need to be resubmitted.",
+        )
+      )
+        return;
+      args.version = Number(v);
+    }
+    if (a === "approve") {
+      const items = data.suggestions.filter((x) => x.status === "Pending");
+      const item = items.find((x) => x.id === v);
+      if (!item || item.stale) return;
+      const alerts = warnings(data.document, items, item);
+      if (
+        alerts.length &&
+        !confirm(alerts.join("\n") + "\nApprove this change anyway?")
+      )
+        return;
+      args.queue = items.map((x) => x.id).sort();
+    }
     if (a === "accept") args.tree = v;
     if (["approve", "decline", "withdraw"].includes(a)) args.suggestion = v;
     if (a === "revoke") {
@@ -301,7 +340,7 @@ async function run(a, v, p = {}) {
         !confirm(
           "Remove access for " +
             v +
-            " and clear their suggestions? Approved changes will stay in the tree.",
+            " and clear their suggestions? Approved changes and owner activity logs will stay.",
         )
       )
         return;
@@ -321,6 +360,7 @@ async function run(a, v, p = {}) {
       $("notice").textContent =
         {
           invite: "Invitation ready. Send the link to your relative.",
+          restore: "Chart restored. Refresh any other open charts.",
           approve: "Approved and added to the tree.",
           decline: "Suggestion declined.",
           withdraw: "Suggestion withdrawn.",

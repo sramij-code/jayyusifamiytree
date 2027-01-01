@@ -1,3 +1,4 @@
+import { existing } from "./review.js";
 import { db } from "./client.js";
 const tid = new URLSearchParams(location.search).get("tree");
 if (tid) {
@@ -64,6 +65,60 @@ if (tid) {
   retry.onclick = flush;
   window.groveCloud = {
     owner: false,
+    existing,
+    track(getTarget) {
+      let last = null,
+        next = 0,
+        running = false,
+        active = Date.now();
+      const paint = (n) => {
+        for (const el of document.querySelectorAll(".also-here")) {
+          const label = n
+            ? n + (n === 1 ? " other person here" : " others here")
+            : "";
+          if (el.textContent !== label) el.textContent = label;
+          el.hidden = !n;
+        }
+      };
+      let count = 0;
+      const target = () =>
+        document.hidden || Date.now() - active > 120000 ? null : getTarget();
+      async function tick() {
+        if (stopped || running) return;
+        const id = target();
+        if (id === last && (!id || Date.now() < next)) {
+          paint(count);
+          return;
+        }
+        running = true;
+        if (id !== last) paint(0);
+        try {
+          const { data, error } = await db.rpc("grove_team", {
+            action: "presence",
+            payload: { tree: tid, target: id },
+          });
+          last = id;
+          next = Date.now() + 8000;
+          count = error ? 0 : data;
+          if (!stopped) paint(target() === id ? count : 0);
+        } catch {
+          paint(0);
+        } finally {
+          running = false;
+        }
+      }
+      for (const name of ["pointerdown", "keydown", "input"])
+        document.addEventListener(name, () => {
+          active = Date.now();
+        });
+      document.addEventListener("visibilitychange", () => {
+        active = Date.now();
+        next = 0;
+        tick();
+      });
+      setInterval(tick, 800);
+      tick();
+    },
     async suggest(payload) {
       if (!this.contributor || stopped)
         throw Error("Contributor access required");

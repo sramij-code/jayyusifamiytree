@@ -22,6 +22,15 @@ for (const name of ["state", "interactions"]) {
     readFileSync(path, "utf8").replaceAll("ftHomeNode", "grovePreviewHome"),
   );
 }
+// Track the selected person while the shared inline editor has focus.
+const editPath = "dist/assets/js/edit.js";
+writeFileSync(
+  editPath,
+  readFileSync(editPath, "utf8").replace(
+    "input.id = 'inline-name-editor';",
+    "$& input.dataset.person = personId;",
+  ),
+);
 cpSync("tree.js", "dist/tree.js");
 let html = source
   .slice(0, end)
@@ -42,6 +51,8 @@ html += `
 <button class="pb-btn" id="undo" disabled>Undo</button>
 </div>
 <style>
+.also-here:not([hidden]),#existing:not([hidden]) {display:block;background:#e6eee4;color:#154e41;border-radius:8px;padding:5px 9px;font:14px system-ui}
+#existing:not([hidden]) {background:#fff2d5;color:#714715}
 #suggest {background:#154e41;color:white}
 #suggestion {margin:auto;padding:22px;border:0;border-radius:18px;width:min(94vw,410px);color:#193c35;background:#fffefa;font:16px/1.5 system-ui;overflow-wrap:anywhere}
 #suggestion::backdrop {background:#102c2870}

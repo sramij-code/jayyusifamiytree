@@ -8,20 +8,36 @@ create table grove.suggestions (
  foreign key(tree_id,email) references grove.access on delete cascade,
  created timestamptz not null default now(),
  status text not null default 'Pending' check(status in ('Pending','Approved','Declined')),
- kind text not null check(kind in ('rename','son','daughter','wife')),
+ kind text not null check(kind in ('rename','son','daughter','wife','parents')),
  label text not null check(length(label) between 1 and 100),
  note text not null check(length(note)<=300),
  target text not null,
  original jsonb not null,
  pair_id text,
  parents jsonb,
+ parent_move jsonb,
  other_name text
 );
 create index on grove.suggestions(tree_id,email,status);
 alter table grove.suggestions enable row level security;
 revoke all on grove.suggestions from public,anon,authenticated;
 
-create function public.grove_family(action text,payload jsonb)
+-- Snapshot just the source and destination relationships. A sibling may move
+-- independently. A change to this child's parents invalidates the proposal.
+create or replace function grove.parent_move(doc jsonb, child text, destination text)
+returns jsonb language sql immutable set search_path='' as $$
+ select jsonb_build_object('from',src->>'id','before',src->'partners','after',dst->'partners',
+  'father',doc->'people'->(dst#>>'{partners,0}')->>'name',
+  'previous',doc->'people'->(src#>>'{partners,1}')->>'name',
+  'mother',doc->'people'->(dst#>>'{partners,1}')->>'name')
+ from jsonb_array_elements(doc->'partnerships') src
+ join jsonb_array_elements(doc->'partnerships') dst on dst->>'id'=destination
+ where (src->'children') ? child and src#>>'{partners,0}'=dst#>>'{partners,0}'
+  and src->'partners'<>dst->'partners' and dst#>>'{partners,1}' is not null
+$$;
+revoke all on function grove.parent_move(jsonb,text,text) from public,anon,authenticated;
+
+create or replace function public.grove_family(action text,payload jsonb)
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare
  tid uuid:=(payload->>'tree')::uuid;
@@ -93,7 +109,12 @@ begin
   s.note:=trim(coalesce(payload->>'note',''));
   s.pair_id:=nullif(payload->>'pair','');
   s.original:=doc->'people'->s.target;
-  if s.kind is null or s.kind not in ('rename','son','daughter','wife')
+  if s.kind='parents' then
+   s.parent_move:=grove.parent_move(doc,s.target,s.pair_id);
+   if s.parent_move is null then raise exception 'Choose an existing couple for this child.'; end if;
+   s.label:=s.parent_move->>'mother';
+  end if;
+  if s.kind is null or s.kind not in ('rename','son','daughter','wife','parents')
     or s.label is null or length(s.label) not between 1 and 100 or length(s.note)>300
     or (s.kind='rename' and s.label=s.original->>'name') then raise exception 'Check the suggested change'; end if;
  elsif action in ('approve','decline','withdraw') then
@@ -114,7 +135,12 @@ begin
  end if;
  who:=doc->'people'->s.target;
  if who is null or who is distinct from s.original then raise exception 'Person changed. Request a new suggestion.'; end if;
- if s.kind in ('son','daughter') and s.pair_id is not null then
+ if s.kind='parents' then
+  if s.parent_move is null or s.parent_move is distinct from grove.parent_move(doc,s.target,s.pair_id)
+   then raise exception 'Parents changed. Request a new suggestion.'; end if;
+  select value into pair from jsonb_array_elements(doc->'partnerships') where value->>'id'=s.pair_id;
+  partner:=pair#>>'{partners,0}';
+ elsif s.kind in ('son','daughter') and s.pair_id is not null then
   select value,ordinality-1 into pair,idx from jsonb_array_elements(doc->'partnerships') with ordinality
     where value->>'id'=s.pair_id and (value->'partners') ? s.target;
   if pair is null or (action='approve' and pair->'partners' is distinct from s.parents)
@@ -131,12 +157,19 @@ begin
     then raise exception 'You already sent this suggestion'; end if;
   delete from grove.suggestions where id in (select id from grove.suggestions where tree_id=tid
     and email=addr and status<>'Pending' order by created desc offset 20);
-  insert into grove.suggestions(tree_id,email,kind,label,note,target,original,pair_id,parents,other_name)
-   values(tid,addr,s.kind,s.label,s.note,s.target,who,s.pair_id,pair->'partners',doc->'people'->partner->>'name');
+  insert into grove.suggestions(tree_id,email,kind,label,note,target,original,pair_id,parents,other_name,parent_move)
+   values(tid,addr,s.kind,s.label,s.note,s.target,who,s.pair_id,pair->'partners',doc->'people'->partner->>'name',s.parent_move);
   return to_jsonb(tid);
  end if;
  -- Only owner approval reaches this point. Apply one operation to the latest chart.
- if s.kind='rename' then
+ if s.kind='parents' then
+  select jsonb_set(doc,'{partnerships}',jsonb_agg(
+   case p->>'id' when s.parent_move->>'from' then jsonb_set(p,'{children}',(p->'children')-s.target)
+    when s.pair_id then jsonb_set(p,'{children}',(p->'children')||to_jsonb(s.target))
+    else p end order by n)) into doc
+   from jsonb_array_elements(doc->'partnerships') with ordinality as items(p,n)
+   where not (p->>'id'=s.parent_move->>'from' and p#>>'{partners,1}' is null and jsonb_array_length(p->'children')=1);
+ elsif s.kind='rename' then
   doc:=jsonb_set(doc,array['people',s.target,'name'],to_jsonb(s.label));
  else
   new_id:='p'||replace(gen_random_uuid()::text,'-','');

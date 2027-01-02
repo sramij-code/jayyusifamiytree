@@ -221,14 +221,16 @@ if (tid) {
           document.body.classList.add("review-preview");
           document.getElementById("tree-mode").textContent = "> PENDING CHANGE";
           const description =
-            item.kind === "rename"
-              ? item.target + " → " + item.name
-              : item.name +
-                " · " +
-                item.kind +
-                " of " +
-                item.target +
-                (item.other ? " and " + item.other : "");
+            item.kind === "parents"
+              ? item.target + " · Parents " + item.other + " + " + item.name
+              : item.kind === "rename"
+                ? item.target + " → " + item.name
+                : item.name +
+                  " · " +
+                  item.kind +
+                  " of " +
+                  item.target +
+                  (item.other ? " and " + item.other : "");
           message("Pending · " + description + " · Read-only preview");
           fitToolbar();
           ready(structuredClone(data.document), false, item);

@@ -106,6 +106,10 @@ html += `
 .review-preview #sync {max-height:22vh;overflow:auto}
 .review-preview .pending-change .node-rect {fill:#fff2d5!important;stroke:#a56709!important;stroke-width:2px!important;stroke-dasharray:5 3}
 .review-preview .pending-change .node-sub-text {fill:#754409!important;font:bold 10px system-ui}
+#parents[hidden] {display:none}
+#parents {background:#e0eee6;color:#154e41}
+#node-panel {max-width:calc(100vw - 20px);flex-wrap:wrap;justify-content:center}
+#suggestion .explain {font-size:14px;color:#476359}
 #suggest {background:#154e41;color:white}
 #suggestion {margin:auto;padding:22px;border:0;border-radius:18px;width:min(94vw,410px);color:#193c35;background:#fffefa;font:16px/1.5 system-ui;overflow-wrap:anywhere}
 #suggestion::backdrop {background:#102c2870}

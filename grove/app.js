@@ -216,9 +216,11 @@ function suggestions() {
     const target = `<bdi>${esc(x.target)}</bdi>`;
     const name = `<bdi>${esc(x.name)}</bdi>`;
     const change =
-      x.kind === "rename"
-        ? `Rename ${target} to ${name}`
-        : `Add ${name} as ${x.kind} of ${target}${x.other ? " and <bdi>" + esc(x.other) + "</bdi>" : ""}`;
+      x.kind === "parents"
+        ? `Change parents of ${target} from <bdi>${esc(x.other)}</bdi> + <bdi>${esc(x.previous || "Unknown")}</bdi> to <bdi>${esc(x.other)}</bdi> + ${name}`
+        : x.kind === "rename"
+          ? `Rename ${target} to ${name}`
+          : `Add ${name} as ${x.kind} of ${target}${x.other ? " and <bdi>" + esc(x.other) + "</bdi>" : ""}`;
     const alerts =
       x.status === "Pending" ? warnings(data.document, pending, x) : [];
     return `<div class="change"><small>${x.status}${owner ? " · " + esc(x.email) : ""}</small>

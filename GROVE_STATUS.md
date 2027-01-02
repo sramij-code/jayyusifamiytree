@@ -2,6 +2,12 @@
 
 **[Grove](https://sramij-code.github.io/jayyusifamiytree/preview/) now supports Google sign-in.** A real owner account reached the private library and stayed signed in after a refresh. Guest edits remain temporary.
 
+## Correcting a child's parents
+
+Adding a spouse leaves existing children’s parent links unchanged. In the interactive tree, select the child and use **Edit parents** as owner or **Suggest parents** as contributor. Choose an existing couple with the same father. Save or send for review. Repeat for each sibling. A proposal stays private to the contributor and owner until approval. Competing changes to the same parent link require fresh review.
+
+Existing installations with the earlier collaboration schema can run the SQL printed by `node grove/parent-upgrade.mjs` in Supabase once. Grove's hosted database has this upgrade. Fresh installations use the updated family and collaboration scripts.
+
 ## Five launch steps
 
 | Step | Current state |

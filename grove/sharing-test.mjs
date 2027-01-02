@@ -419,6 +419,50 @@ async function checkCollaboration(owner, b) {
         .evaluate((el) => el.getBoundingClientRect().right <= innerWidth),
     );
   }
+  const adam = (p) => p.locator(".node-group").filter({ hasText: "Adam" });
+  const mother = async (p) => {
+    await adam(p).waitFor();
+    return adam(p).evaluate((el) => {
+      const pair = state.partnerships.find((x) =>
+        x.children.includes(el.__data__.id),
+      );
+      return state.people[pair.partners[1]]?.name || null;
+    });
+  };
+  const correct = async (p) => {
+    await adam(p).click();
+    await p.locator("#parents").click();
+    await p
+      .locator("#suggestion select[name=parents]")
+      .selectOption({ index: 1 });
+  };
+  await correct(owner);
+  await owner.getByText("Save parents").click();
+  await owner.locator("#sync").getByText("Saved").waitFor();
+  assert.equal(await mother(owner), "Heba");
+  await owner.locator("#undo").click();
+  await owner.locator("#sync").getByText("Saved").waitFor();
+  assert.equal(await mother(owner), null);
+  await b.reload();
+  await correct(b);
+  await submit(b);
+  assert.equal(await mother(b), null);
+  await owner.locator("#review-link").click();
+  const correction = owner
+    .locator(".review .change")
+    .filter({ hasText: "Change parents of Adam" });
+  await correction.getByRole("link", { name: "Preview change" }).click();
+  assert.equal(await mother(owner), "Heba");
+  await owner.getByText("← Back to suggestions").click();
+  await correction.getByText("Approve", { exact: true }).click();
+  await owner.getByText("Approved and added to the tree.").waitFor();
+  await owner.getByText("Open interactive tree").click();
+  await b.reload();
+  await c.reload();
+  for (const p of [owner, b, c]) assert.equal(await mother(p), "Heba");
+  console.log(
+    "Owner parent edit, undo, contribution, preview and approval passed",
+  );
   await owner.getByRole("link", { name: "Review suggestions (0)" }).click();
   await owner.getByText("Recent decisions", { exact: true }).click();
   await wife.getByText(/Approved/).waitFor();

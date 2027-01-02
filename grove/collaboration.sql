@@ -108,7 +108,7 @@ end $$;
 create trigger title_history after update of title on grove.trees for each row execute function grove.title_history();
 revoke all on function grove.log_event(uuid,text),grove.chart_history(),grove.review_history(),grove.access_history(),grove.title_history() from public,anon,authenticated;
 
-create function public.grove_team(action text,payload jsonb) returns jsonb
+create or replace function public.grove_team(action text,payload jsonb) returns jsonb
 language plpgsql security definer set search_path='' as $$
 declare
  tid uuid:=(payload->>'tree')::uuid;
@@ -144,7 +144,8 @@ begin
  rev:=(info->>'revision')::int;
  select document into doc from grove.charts where tree_id=tid;
  if action='read' then
-  select coalesce(jsonb_agg(item||jsonb_build_object('created',s.created,'pair',s.pair_id,'stale',
+  select coalesce(jsonb_agg(item||jsonb_build_object('created',s.created,'pair',s.pair_id,'previous',s.parent_move->>'previous','stale',
+   (s.kind='parents' and s.parent_move is distinct from grove.parent_move(doc,s.target,s.pair_id)) or
    s.superseded or (doc->'people'->s.target) is distinct from s.original or
    (s.pair_id is not null and not exists(select from jsonb_array_elements(doc->'partnerships') p
     where p->>'id'=s.pair_id and p->'partners'=s.parents and

@@ -67,6 +67,10 @@ function person(id, name, generation, gender = "male") {
 // Mirror family.sql on the in-memory copy only. Adding a spouse does not
 // assign parentage to children of a different partnership.
 function previewChange(item) {
+  if (item.kind === "parents") {
+    const parents = moveChild(familyData, item.person, item.pair);
+    return { id: item.person, frame: [item.person, ...parents] };
+  }
   const { people, partnerships } = familyData;
   const target = people[item.person];
   const id = item.kind === "rename" ? item.person : "pending-" + item.id;
@@ -96,6 +100,7 @@ function previewChange(item) {
 }
 function start(sample, preview) {
   initState();
+  if (cloud?.owner || cloud?.contributor) enableParentChanges();
   if (sample) {
     state.visibleNodes = new Set(Object.keys(state.people));
     state.expandedNodes = new Set(state.visibleNodes);
@@ -223,6 +228,129 @@ else {
   start(true);
 }
 
+function currentParents(chart, child) {
+  return chart.partnerships.find((p) => p.children.includes(child));
+}
+function parentChoices(chart, child) {
+  const source = currentParents(chart, child);
+  return source
+    ? chart.partnerships.filter(
+        (p) =>
+          p.partners[0] === source.partners[0] &&
+          p.partners[1] &&
+          p.partners[1] !== source.partners[1],
+      )
+    : [];
+}
+function moveChild(chart, child, pairId) {
+  const source = currentParents(chart, child);
+  const dest = parentChoices(chart, child).find((p) => p.id === pairId);
+  if (!dest) throw Error("Parents changed. Reload the tree and try again.");
+  source.children = source.children.filter((id) => id !== child);
+  if (!source.children.length && !source.partners[1])
+    chart.partnerships.splice(chart.partnerships.indexOf(source), 1);
+  dest.children.push(child);
+  return dest.partners;
+}
+function enableParentChanges() {
+  const button = document.createElement("button");
+  button.id = "parents";
+  button.dir = "ltr";
+  button.hidden = true;
+  button.className = "panel-btn";
+  button.textContent = cloud.owner ? "Edit parents" : "Suggest parents";
+  byId("panel-divider").after(button);
+  const show = showNodePanel;
+  showNodePanel = (id) => {
+    button.hidden = !currentParents(state, id);
+    show(id);
+  };
+  button.onclick = () => parentDialog(state.selectedNodeId);
+}
+function parentDialog(child) {
+  const source = currentParents(state, child);
+  if (!source) return;
+  const choices = parentChoices(state, child);
+  const dialog = document.createElement("dialog");
+  dialog.id = "suggestion";
+  dialog.dir = "ltr";
+  dialog.setAttribute("aria-labelledby", "parent-title");
+  dialog.innerHTML = `<form>
+    <h2 id="parent-title">${cloud.owner ? "Edit parents" : "Suggest parents"}</h2>
+    <p>Child · <strong dir="auto"></strong></p>
+    <p>Current parents · <bdi></bdi></p>
+    <label>New parents<select name="parents" required></select></label>
+    <p class="explain"></p>
+    ${cloud.owner ? "" : '<label>Note for the owner (optional)<input dir="auto" maxlength="300" name="note"></label>'}
+    <p role="alert"></p><button type="button">Cancel</button>
+    <button type="submit">${cloud.owner ? "Save parents" : "Send for review"}</button></form>`;
+  document.body.append(dialog);
+  const form = dialog.querySelector("form");
+  const select = form.elements.parents;
+  const labels = grovePersonLabels(state.people);
+  const names = (p) =>
+    p.partners
+      .map((id) => (id ? state.people[id].name : "Unknown"))
+      .join(" + ");
+  dialog.querySelector("strong").textContent = state.people[child].name;
+  dialog.querySelector("bdi").textContent = names(source);
+  select.add(new Option("Choose a couple", ""));
+  for (const p of choices)
+    select.add(new Option(names(p) + " · " + labels.get(p.partners[1]), p.id));
+  const [cancel, send] = form.querySelectorAll("button");
+  dialog.querySelector(".explain").textContent = choices.length
+    ? cloud.owner
+      ? "This updates only this child for everyone."
+      : "Only this child will move, after owner approval."
+    : "No other couple is recorded for this father. Add or suggest the missing spouse first.";
+  if (!choices.length) {
+    select.disabled = select.parentElement.hidden = send.hidden = true;
+    if (form.elements.note) form.elements.note.parentElement.hidden = true;
+    cancel.textContent = "Close";
+  }
+  cancel.onclick = () => dialog.close();
+  dialog.onclose = () => dialog.remove();
+  dialog.onkeydown = (e) => e.stopPropagation();
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    if (!select.value || send.disabled) return;
+    send.disabled = cancel.disabled = true;
+    dialog.oncancel = (e) => e.preventDefault();
+    try {
+      if (cloud.owner) {
+        FTChangeLog.pushUndo();
+        const parents = moveChild(state, child, select.value);
+        invalidateParentIndex();
+        invalidateCoupleMap();
+        invalidateChildIndex();
+        hideNodePanel();
+        for (const id of parents) state.visibleNodes.add(id);
+        state.visibleNodes.add(child);
+        render(false);
+        renderSearchResults(byId("search-input").value, byId("search-results"));
+        fitToNodes([...parents, child], true);
+        FTChangeLog.record();
+      } else {
+        await cloud.suggest({
+          kind: "parents",
+          target: child,
+          pair: select.value,
+          note: form.elements.note.value,
+        });
+        hideNodePanel();
+        byId("sync").textContent =
+          "Sent for owner review · See My suggestions. The tree changes after approval.";
+      }
+      dialog.close();
+    } catch (error) {
+      dialog.querySelector("[role=alert]").textContent = error.message;
+      send.disabled = cancel.disabled = false;
+      dialog.oncancel = null;
+    }
+  };
+  dialog.showModal();
+}
+
 function enableSuggestions() {
   const button = document.createElement("button");
   button.id = "suggest";
@@ -255,6 +383,8 @@ function enableSuggestions() {
     const form = dialog.querySelector("form");
     const { kind, pair } = form.elements;
     if (person.gender === "male") kind.add(new Option("Add wife", "wife"));
+    if (currentParents(state, target))
+      kind.add(new Option("Correct parents", "parents"));
     let unknown = false;
     for (const pp of state.partnerships) {
       if (!pp.partners.includes(target)) continue;
@@ -268,6 +398,12 @@ function enableSuggestions() {
       pair.add(new Option("Choose a parent", "", true, true), 0);
     if (!pair.length) kind.value = "rename";
     kind.onchange = () => {
+      if (kind.value === "parents") {
+        dialog.close();
+        dialog.remove();
+        parentDialog(target);
+        return;
+      }
       pair.disabled = pair.parentElement.hidden = ["rename", "wife"].includes(
         kind.value,
       );

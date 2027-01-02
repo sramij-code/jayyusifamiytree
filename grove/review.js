@@ -69,6 +69,16 @@ export function warnings(doc, items, x) {
     out.push(
       "Review additions to this person first. Renaming will invalidate them.",
     );
+  if (x.kind === "parents") {
+    const moves = others.filter((y) => y.kind === "parents");
+    if (moves.some((y) => y.pair === x.pair))
+      out.push("Another contributor suggested the same parents.");
+    if (moves.some((y) => y.pair !== x.pair))
+      out.push(
+        "Competing parent changes. Approving one makes the others out of date.",
+      );
+    return out;
+  }
   const related = items
     .filter(
       (y) =>

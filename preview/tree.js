@@ -22,7 +22,7 @@ function grovePersonLabels(people) {
 function saveChart() {
   if (cloud?.owner)
     cloud.save({
-      language,
+      language: treeDefault,
       people: state.people,
       partnerships: state.partnerships,
     });
@@ -105,7 +105,7 @@ function previewChange(item) {
 function start(sample, preview) {
   initState();
   if (cloud?.owner || cloud?.contributor) enableParentChanges();
-  if (cloud?.owner) installLanguagePicker();
+  if (cloud) installLanguagePicker();
   if (sample) {
     state.visibleNodes = new Set(Object.keys(state.people));
     state.expandedNodes = new Set(state.visibleNodes);
@@ -412,6 +412,7 @@ function enableSuggestions() {
     document.body.append(dialog);
     dialog.querySelector("bdi").textContent = person.name;
     const form = dialog.querySelector("form");
+    prepareNameField(form.elements.namedItem("name"));
     const { kind, pair } = form.elements;
     if (person.gender === "male")
       kind.add(new Option(tr("Add wife", "إضافة زوجة"), "wife"));

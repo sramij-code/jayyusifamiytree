@@ -58,7 +58,7 @@ function openModal(personId) {
   if (isTerminal(personId)) return;
 
   state._modalTargetId = personId;
-  document.getElementById('modal-name').value = '';
+  document.getElementById('modal-name').value = ''; prepareNameField(document.getElementById('modal-name'));
 
   // Only offer relations that are legal for this person. A father can only be
   // added to someone who does not already have one; polygyny means a wife is
@@ -283,7 +283,7 @@ function startEditName(personId) {
   const input = document.createElement('input');
   input.id = 'inline-name-editor'; input.dataset.person = personId;
   input.type = 'text';
-  input.value = person.name;
+  input.value = person.name; prepareNameField(input);
   input.style.left   = (rect.left - svgRect.left) + 'px';
   input.style.top    = (rect.top  - svgRect.top)  + 'px';
   input.style.width  = rect.width  + 'px';

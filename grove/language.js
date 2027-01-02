@@ -1,5 +1,27 @@
-// The chart owns the language. Never translate person names or notes.
-let language = "en";
+// A personal preference overrides the chart default only for this user.
+let language = "en",
+  treeDefault = "ar",
+  personalMenu = "auto";
+function prepareNameField(input) {
+  input.lang = language;
+  const align = () => {
+    input.dir = input.value.trim() ? "auto" : treeDirection();
+  };
+  align();
+  input.oninput = align;
+}
+function configureLanguage(value, preference) {
+  treeDefault = value === "en" ? "en" : "ar";
+  personalMenu = preference;
+  setTreeLanguage(personalMenu === "auto" ? treeDefault : personalMenu);
+}
+function refreshLanguage() {
+  setTreeLanguage(personalMenu === "auto" ? treeDefault : personalMenu);
+  if (byId("node-panel").classList.contains("visible"))
+    showNodePanel(state.selectedNodeId);
+  renderSearchResults(byId("search-input").value, byId("search-results"));
+  render(false);
+}
 function tr(en, ar) {
   return language === "ar" ? ar : en;
 }
@@ -66,6 +88,11 @@ function setTreeLanguage(value) {
     ["btn-close-modal", "Close", "إغلاق"],
   ])
     byId(id).setAttribute("aria-label", tr(en, ar));
+  text("#my-menu", "My menu", "لغة قائمتي");
+  text("#tree-default", "Tree default", "لغة الشجرة");
+  text("#menu-language option[value=auto]", "Use tree default", "حسب الشجرة");
+  prepareNameField(byId("modal-name"));
+  prepareNameField(byId("ancestor"));
   text("#undo", "Undo", "تراجع");
   text("#retry", "Retry save", "إعادة محاولة الحفظ");
   text("#suggest", "Suggest change", "اقتراح تعديل");
@@ -115,15 +142,18 @@ function setTreeLanguage(value) {
     .forEach((el) => (el.hidden = language === "ar"));
 }
 function installLanguagePicker() {
+  cloud.bindMenu((choice) => {
+    personalMenu = choice;
+    refreshLanguage();
+    cloud.translateStatus();
+  });
+  if (!cloud.owner) return;
   const picker = byId("tree-language");
-  picker.hidden = false;
-  picker.value = language;
+  picker.parentElement.hidden = false;
+  picker.value = treeDefault;
   picker.onchange = () => {
-    setTreeLanguage(picker.value);
-    if (byId("node-panel").classList.contains("visible"))
-      showNodePanel(state.selectedNodeId);
-    renderSearchResults(byId("search-input").value, byId("search-results"));
-    render(false);
+    treeDefault = picker.value;
+    refreshLanguage();
     saveChart();
   };
 }

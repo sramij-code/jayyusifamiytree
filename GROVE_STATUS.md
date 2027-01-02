@@ -4,7 +4,9 @@
 
 ## Interactive tree language
 
-The owner can choose العربية or English from the toolbar. Saved charts default to Arabic. The setting saves with the chart, so it follows the tree across devices, contributor sessions and read-only previews. Reopen the tree to see the latest choice. Restoring a chart version also restores its language. Grove's library and sharing dashboard remain in English. Names and notes stay as entered.
+Signed-in users can choose العربية or English in **My menu** in the library or chart. Grove saves this preference in Supabase Auth user metadata. Automatic uses English in the library and the owner’s default in the chart. Only the owner can set **Tree default**. Arabic is the initial chart default. Restoring a chart version restores that shared default and leaves personal preferences alone.
+
+Empty name fields start in the active menu language, then follow the direction of the typed name. Names and notes can use any script. The browser and operating system control the keyboard layout. Some server messages, history entries and the public landing page remain in English.
 
 ## Correcting a child's parents
 

@@ -30,7 +30,7 @@ h2,
     serif;
 }
 strong {
-  margin-right: auto;
+  margin-inline-end: auto;
 }
 main {
   width: min(1120px, 92%);
@@ -450,4 +450,26 @@ dialog form div {
   font-size: 14px;
   color: #506861;
   margin: 6px 0 12px;
+}
+
+#menu-error:empty {
+  display: none;
+}
+#menu-control select {
+  padding: 6px 10px;
+}
+html[lang="ar"] :is(h1, h2, h3, small) {
+  letter-spacing: normal;
+  line-height: 1.4;
+  font-family: system-ui;
+}
+html[lang="ar"] #account {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+#menu-control[hidden] {
+  display: none;
+}
+#menu-control {
+  flex: 0 1 auto;
 }

@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { url } from "./config.js";
 const browser = await chromium.launch({ executablePath: process.env.CHROME });
 let requests = Promise.resolve();
+const metadata = new Map();
 const site = "https://grove.test/preview/";
 async function account(i, entry = site) {
   const page = await browser.newPage({
@@ -25,11 +26,25 @@ async function account(i, entry = site) {
         contentType: "text/html",
         body: '<script>location.replace("' + site + '?code=test")</script>',
       });
+    if (u.pathname === "/auth/v1/user" && req.method() === "PUT") {
+      assert.equal(req.headers().authorization, "Bearer test" + i);
+      const { data } = req.postDataJSON();
+      assert.deepEqual(Object.keys(data), ["grove_menu_language"]);
+      metadata.set(i, data);
+      return route.fulfill({
+        json: {
+          id: uid(i),
+          email: String.fromCharCode(96 + i) + "@example.org",
+          user_metadata: data,
+        },
+      });
+    }
     if (u.pathname === "/auth/v1/token")
       return route.fulfill({
         json: {
           user: {
             id: uid(i),
+            user_metadata: metadata.get(i) || {},
             email:
               i === 1
                 ? "a@example.org"

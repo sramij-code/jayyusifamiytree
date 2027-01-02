@@ -74,6 +74,11 @@ writeFileSync(
       "input.id = 'inline-name-editor';",
       "$& input.dataset.person = personId;",
     )
+    .replace("input.value = person.name;", "$& prepareNameField(input);")
+    .replace(
+      "document.getElementById('modal-name').value = '';",
+      "$& prepareNameField(document.getElementById('modal-name'));",
+    )
     .replace("'تأكيد الحذف ✕'", "tr('Confirm delete ✕','تأكيد الحذف ✕')"),
 );
 cpSync("language.js", "dist/language.js");
@@ -97,7 +102,8 @@ html += `
 <div id="propose-bar" style="direction:ltr;justify-content:space-between">
 <a id="library" href="./index.html" style="color:inherit">← Grove</a>
 <span id="sync" role="status">Preview · Reload clears edits</span><button class="pb-btn" id="retry" hidden>Retry save</button>
-<select id="tree-language" hidden aria-label="Tree language · لغة الشجرة" title="Tree language for everyone · لغة الشجرة للجميع"><option value="ar">العربية</option><option value="en">English</option></select>
+<label class="language-control" hidden><span id="my-menu"></span><select id="menu-language"><option value="auto">Auto</option><option value="ar">العربية</option><option value="en">English</option></select></label><span role="alert" id="menu-error"></span>
+<label class="language-control" hidden><span id="tree-default"></span><select id="tree-language" aria-label="Tree language · لغة الشجرة" title="Tree language for everyone · لغة الشجرة للجميع"><option value="ar">العربية</option><option value="en">English</option></select></label>
 <button class="pb-btn" id="undo" disabled>Undo</button>
 </div>
 <style>
@@ -124,8 +130,12 @@ html[lang=en] :is(#node-panel,#modal,.modal-select) {direction:ltr}
 html[lang=ar] :is(#suggestion,#suggestion h2,#sync,#sidebar-actions button,#search-label,#tree-mode,#status-nodes) {font-family:var(--arabic),system-ui;letter-spacing:normal}
 html[lang=ar] #sync {direction:rtl;font-size:13px}
 html[lang=ar] #sidebar-title {font:600 19px var(--arabic),system-ui;letter-spacing:normal}
-#modal-name {unicode-bidi:plaintext}
-#tree-language {font:600 14px system-ui;color:inherit;background:var(--sidebar-bg);border:1px solid currentColor;border-radius:12px;padding:5px 8px}
+#modal-name:dir(rtl) {direction:rtl}
+#modal-name:dir(ltr) {direction:ltr}
+.language-control:not([hidden]) {display:inline-flex;align-items:center;gap:5px;font:600 12px system-ui}
+.language-control[hidden],#menu-error:empty {display:none}
+#menu-error {color:#a33;font:14px system-ui}
+.language-control select {font:600 14px system-ui;color:inherit;background:var(--sidebar-bg);border:1px solid currentColor;border-radius:12px;padding:5px 8px}
 #tree-language[hidden],#parents[hidden] {display:none}
 #parents {background:#e0eee6;color:#154e41}
 #node-panel {max-width:calc(100vw - 20px);flex-wrap:wrap;justify-content:center}

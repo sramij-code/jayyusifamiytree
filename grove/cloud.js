@@ -1,3 +1,4 @@
+import { bindMenu, menuPreference } from "./preference.js";
 import { existing } from "./review.js";
 import { db } from "./client.js";
 const tid = new URLSearchParams(location.search).get("tree");
@@ -205,6 +206,7 @@ if (tid) {
         } = await db.auth.getSession();
         if (!session) return leave();
         userId = session.user.id;
+        this.bindMenu = (apply) => bindMenu(session.user, apply);
         const { data, error } = await family("open");
         if (error) throw error;
         if (stopped) return;
@@ -236,30 +238,36 @@ if (tid) {
           }
           document.body.classList.add("review-preview");
           document.getElementById("tree-mode").textContent = "> PENDING CHANGE";
-          setTreeLanguage(data.document.language);
-          const description =
-            item.kind === "parents"
-              ? item.target +
-                tr(" · Parents ", " · الوالدان ") +
-                item.other +
-                " + " +
-                item.name
-              : item.kind === "rename"
-                ? item.target + " → " + item.name
-                : item.name +
-                  " · " +
-                  tr(
-                    item.kind,
-                    { son: "ابن", daughter: "ابنة", wife: "زوجة" }[item.kind],
-                  ) +
-                  tr(" of ", " ") +
-                  item.target +
-                  (item.other ? tr(" and ", " و") + item.other : "");
-          message(
-            tr("Pending · ", "قيد المراجعة · ") +
-              description +
-              tr(" · Read-only preview", " · معاينة فقط"),
+          configureLanguage(
+            data.document.language,
+            menuPreference(session.user),
           );
+          this.translateStatus = () => {
+            const description =
+              item.kind === "parents"
+                ? item.target +
+                  tr(" · Parents ", " · الوالدان ") +
+                  item.other +
+                  " + " +
+                  item.name
+                : item.kind === "rename"
+                  ? item.target + " → " + item.name
+                  : item.name +
+                    " · " +
+                    tr(
+                      item.kind,
+                      { son: "ابن", daughter: "ابنة", wife: "زوجة" }[item.kind],
+                    ) +
+                    tr(" of ", " ") +
+                    item.target +
+                    (item.other ? tr(" and ", " و") + item.other : "");
+            message(
+              tr("Pending · ", "قيد المراجعة · ") +
+                description +
+                tr(" · Read-only preview", " · معاينة فقط"),
+            );
+          };
+          this.translateStatus();
           fitToolbar();
           ready(structuredClone(data.document), false, item);
           document.addEventListener("visibilitychange", () => {
@@ -278,17 +286,24 @@ if (tid) {
           document.getElementById("modal-name").parentElement.after(note);
         }
         this.contributor = data.contributor;
-        setTreeLanguage(data.document?.language);
-        message(
-          data.owner
-            ? tr("Saved", "تم الحفظ")
-            : data.contributor
-              ? tr(
-                  "Select a person to suggest changes",
-                  "اختر شخصًا لاقتراح تعديل",
-                )
-              : tr("View only", "للعرض فقط"),
+        configureLanguage(
+          data.document?.language,
+          menuPreference(session.user),
         );
+        this.translateStatus = () => {
+          if (saving || pending || stopped) return;
+          message(
+            data.owner
+              ? tr("Saved", "تم الحفظ")
+              : data.contributor
+                ? tr(
+                    "Select a person to suggest changes",
+                    "اختر شخصًا لاقتراح تعديل",
+                  )
+                : tr("View only", "للعرض فقط"),
+          );
+        };
+        this.translateStatus();
         if (data.owner || data.contributor) {
           review.href = back.href + "#suggestions";
           back.after(review);
@@ -296,8 +311,8 @@ if (tid) {
           refreshCount();
           document.addEventListener("visibilitychange", refreshCount);
           setInterval(refreshCount, 30000);
-          fitToolbar();
         }
+        fitToolbar();
         ready(data.document, data.owner);
         if (!data.owner) {
           const refresh = async () => {

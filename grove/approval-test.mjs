@@ -226,6 +226,73 @@ try {
   console.log(
     "Four decisions in one review session retained both approved siblings and excluded both declines.",
   );
+  async function choose(page, choice, lang) {
+    const select = page.locator("#menu-language");
+    await select.selectOption(choice);
+    await page
+      .locator('html[lang="' + lang + '"] #menu-language:enabled')
+      .waitFor();
+    assert.equal(await select.inputValue(), choice);
+    assert.equal(await page.locator("#menu-error").textContent(), "");
+  }
+  const direction = (input) =>
+    input.evaluate((el) => getComputedStyle(el).direction);
+  await choose(b, "ar", "ar");
+  await b.getByText("فتح الشجرة التفاعلية").click();
+  await b.locator(".node-group").filter({ hasText: "Rami" }).click();
+  await b.getByText("اقتراح تعديل", { exact: true }).click();
+  const input = b.locator("#suggestion input[name=name]");
+  assert.equal(await input.getAttribute("lang"), "ar");
+  assert.equal(await direction(input), "rtl");
+  await input.fill("Sofia");
+  assert.equal(await direction(input), "ltr");
+  await input.fill("صوفيا");
+  assert.equal(await direction(input), "rtl");
+  await input.fill("Sofia");
+  await b.locator("select[name=pair]").selectOption({ label: "Heba" });
+  await b.getByText("إرسال للمراجعة").click();
+  await b.getByText(/أُرسل للمراجعة/).waitFor();
+  await b.reload();
+  await b.getByText("اقتراحاتي (1)").waitFor();
+  assert.equal(await b.locator("#menu-language").inputValue(), "ar");
+  await review(admin, 1);
+  await decide("Sofia", "Approve", 0);
+  await published(["Rawi", "Layla", "Umar", "Karim", "Dana", "Sofia"]);
+  assert.equal(await c.locator("html").getAttribute("lang"), "en");
+  await choose(viewer, "ar", "ar");
+  assert.equal(await viewer.locator("#tree-language").isVisible(), false);
+  await choose(admin, "ar", "ar");
+  assert.equal(await admin.locator("#tree-language").inputValue(), "en");
+  await choose(admin, "en", "en");
+  await admin.locator(".node-group").filter({ hasText: "Rami" }).click();
+  await admin.locator("#btn-add-relative").click();
+  const name = admin.locator("#modal-name");
+  assert.equal(await direction(name), "ltr");
+  await name.fill("سلمى");
+  assert.equal(await direction(name), "rtl");
+  await admin.locator("#btn-save-relative").click();
+  await admin.locator("#sync").getByText("Saved").waitFor();
+  await choose(admin, "ar", "ar");
+  // Adding a child leaves the parent's actions open, including on mobile.
+  assert.equal(await admin.locator("#panel-name").textContent(), "Rami");
+
+  await admin.locator("#btn-add-relative").click();
+  assert.equal(await direction(name), "rtl");
+  await name.fill("東京");
+  assert.equal(await direction(name), "ltr");
+  await admin.locator("#btn-save-relative").click();
+  await admin.locator("#sync").getByText("تم الحفظ").waitFor();
+  await c.reload();
+  await c.locator(".node-text-ar").filter({ hasText: "東京" }).waitFor();
+  await c.locator(".node-text-ar").filter({ hasText: "سلمى" }).waitFor();
+  assert.equal(await c.locator("html").getAttribute("lang"), "en");
+  await choose(b, "auto", "en");
+  await b.reload();
+  await b.locator("#menu-language").waitFor();
+  assert.equal(await b.locator("html").getAttribute("lang"), "en");
+  console.log(
+    "Personal choices, independent tree default and multilingual names passed.",
+  );
   assert.deepEqual(errors, []);
   console.log(
     "Competing edits blocked after approval. Original person ID and both parent links preserved.",

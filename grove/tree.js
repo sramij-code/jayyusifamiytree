@@ -107,7 +107,6 @@ function previewChange(item) {
 function start(sample, preview) {
   initState();
   if (FTPropose.isOn() || cloud.contributor) enableParentChanges();
-  installTreeDefault();
   if (sample) {
     state.visibleNodes = new Set(Object.keys(state.people));
     state.expandedNodes = new Set(state.visibleNodes);
@@ -184,7 +183,7 @@ function firstAncestor() {
     if (!name) return;
     person("p1", name, 0);
     byId("start").close();
-    byId("tree-language").parentElement.before(control, error);
+    byId("undo").before(control, error);
     start(false);
     saveChart();
   };

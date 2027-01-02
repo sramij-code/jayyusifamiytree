@@ -232,7 +232,7 @@ try {
   await choose(viewer, "ar", "ar");
   assert.equal(await viewer.locator("#tree-language").isVisible(), false);
   await choose(admin, "ar", "ar");
-  assert.equal(await admin.locator("#tree-language").inputValue(), "en");
+  assert.equal(await admin.locator("#propose-bar select").count(), 1);
   await choose(admin, "en", "en");
   await admin.locator(".node-group").filter({ hasText: "Rami" }).click();
   await admin.locator("#btn-add-relative").click();

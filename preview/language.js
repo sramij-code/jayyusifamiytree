@@ -89,7 +89,6 @@ function setTreeLanguage(value) {
     ["btn-close-modal", "Close", "إغلاق"],
   ])
     byId(id).setAttribute("aria-label", tr(en, ar));
-  text("#tree-default", "Tree default", "لغة الشجرة");
   text("#menu-language option[value=auto]", "Use tree default", "حسب الشجرة");
   prepareNameField(byId("modal-name"));
   prepareNameField(byId("ancestor"));
@@ -168,17 +167,6 @@ function installMenuLanguage() {
     refreshLanguage();
     cloud.translateStatus();
   });
-}
-function installTreeDefault() {
-  if (!cloud?.owner) return;
-  const picker = byId("tree-language");
-  picker.parentElement.hidden = false;
-  picker.value = treeDefault;
-  picker.onchange = () => {
-    treeDefault = picker.value;
-    refreshLanguage();
-    saveChart();
-  };
 }
 // Shared viewer regenerates the person panel on every selection.
 const basePanel = showNodePanel;

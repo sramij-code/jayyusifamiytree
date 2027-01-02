@@ -1,6 +1,19 @@
 import assert from "node:assert/strict";
 import { db } from "./fixture.mjs";
 import { account, browser, site } from "./sharing-browser.mjs";
+async function setDefault(page, from, to) {
+  assert.equal(await page.locator("#propose-bar select").count(), 1);
+  await page.locator("#library").click();
+  await page.getByText("Tree language settings", { exact: true }).click();
+  const picker = page.locator("#tree-language");
+  assert.equal(await picker.inputValue(), from);
+  await picker.selectOption(to);
+  await page.locator("dialog button[type=submit]").click();
+  await page.getByText("Tree language saved.").waitFor();
+  await page.getByText("Open interactive tree").click();
+  await page.locator(".node-group").first().waitFor();
+  assert.equal(await page.locator("html").getAttribute("lang"), to);
+}
 async function inspectProposal(page, label, spouse = false) {
   const card = page
     .locator(".review .change")
@@ -49,7 +62,8 @@ try {
   assert.equal(await a.locator("#ancestor").inputValue(), "سامي");
   await a.locator("#first button").click();
   await a.locator("#sync").getByText("تم الحفظ").waitFor();
-  await a.locator("#tree-language").selectOption("en");
+  await setDefault(a, "ar", "en");
+  await a.locator(".node-group").first().click();
   await a.locator("#sync").getByText("Saved").waitFor();
   await a.locator("#btn-add-relative").click();
   await a.locator("#modal-name").fill("Adam");
@@ -337,16 +351,12 @@ async function checkCollaboration(owner, b) {
       .locator("#suggestion select[name=parents]")
       .selectOption({ index: 1 });
   };
-  const picker = owner.locator("#tree-language");
-  assert.equal(await picker.inputValue(), "en");
-  await picker.selectOption("ar");
-  await owner.locator("#sync").getByText("تم الحفظ").waitFor();
-  await owner.reload();
+  await setDefault(owner, "en", "ar");
   await b.reload();
   for (const p of [owner, b]) {
     await adam(p).click();
     assert.equal(await p.locator("html").getAttribute("lang"), "ar");
-    assert.equal(await p.locator("#tree-language").isVisible(), p === owner);
+    assert.equal(await p.locator("#propose-bar select").count(), 1);
     const parents = p.locator("#parents");
     assert.equal(
       await parents.textContent(),
@@ -368,7 +378,7 @@ async function checkCollaboration(owner, b) {
       ),
     );
   }
-  await picker.selectOption("en");
+  await setDefault(owner, "ar", "en");
   await owner.locator("#sync").getByText("Saved").waitFor();
   await c.reload();
   await adam(c).waitFor();

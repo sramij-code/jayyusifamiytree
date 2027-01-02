@@ -392,6 +392,7 @@ function render() {
     <h1 dir="auto">${esc(tree.title)}</h1>
     <p>${owner ? t("Owner · You’re the admin for this tree. You manage access and review changes.", "المالك · أنت مدير هذه الشجرة. يمكنك إدارة الصلاحيات ومراجعة التعديلات.") : data.contributor ? t("Contributor · Owner approval required", "مساهم · التعديلات تتطلب موافقة المالك") : t("Shared with you · View only", "تمت مشاركتها معك · للعرض فقط")}</p>
     ${button("chart", t("Open interactive tree", "فتح الشجرة التفاعلية"), tree.id, "primary")}
+    ${owner ? button("tree-default", t("Tree language settings", "إعدادات لغة الشجرة")) : ""}
     <p id="notice" role="status"></p>
     ${owner || data.contributor ? suggestions() : ""}${owner ? sharing(shares) : ""}${owner ? historyPanel() : ""}`;
     return;
@@ -426,11 +427,73 @@ function render() {
           .includes(e.target.value.toLowerCase());
     };
 }
+async function editTreeDefault() {
+  if (!data?.owner) return;
+  const tree_id_arg = tree.id;
+  const { data: chart, error } = await db.rpc("grove_chart", { tree_id_arg });
+  if (error || !chart?.owner)
+    throw Error(
+      t("Could not load tree settings.", "تعذر تحميل إعدادات الشجرة."),
+    );
+  if (!chart.document)
+    throw Error(
+      t(
+        "Start the tree before setting its default language.",
+        "ابدأ الشجرة أولاً لتحديد لغتها الافتراضية.",
+      ),
+    );
+  const dialog = document.createElement("dialog");
+  dialog.setAttribute("aria-labelledby", "default-title");
+  dialog.innerHTML = `<h3 id="default-title">${t("Tree language settings", "إعدادات لغة الشجرة")}</h3>
+ <p>${t("This applies to family members who use the tree default. Personal language choices stay the same.", "ينطبق هذا الإعداد على من اختاروا لغة الشجرة الافتراضية. تبقى الخيارات الشخصية كما هي.")}</p>
+ <form><label>${t("Default language", "اللغة الافتراضية")} <select id="tree-language"><option value="ar">العربية</option><option value="en">English</option></select></label>
+ <p role="alert"></p><div><button type="button">${t("Cancel", "إلغاء")}</button> <button type="submit" class="primary">${t("Save", "حفظ")}</button></div></form>`;
+  main.append(dialog);
+  const select = dialog.querySelector("select"),
+    [cancel, save] = dialog.querySelectorAll("button");
+  const initial = chart.document.language === "en" ? "en" : "ar";
+  select.value = initial;
+  cancel.onclick = () => dialog.close();
+  dialog.onclose = () => dialog.remove();
+  dialog.onsubmit = async (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (busy) return;
+    if (select.value === initial) return dialog.close();
+    busy = select.disabled = save.disabled = cancel.disabled = true;
+    dialog.oncancel = (e) => e.preventDefault();
+    try {
+      const result = await db.rpc("grove_chart", {
+        tree_id_arg,
+        expected: chart.revision,
+        doc: { ...chart.document, language: select.value },
+      });
+      if (result.error) throw result.error;
+      dialog.close();
+      if (data.revision === chart.revision)
+        data.revision = result.data.revision;
+      $("notice").textContent = t("Tree language saved.", "تم حفظ لغة الشجرة.");
+    } catch (err) {
+      dialog.querySelector("[role=alert]").textContent =
+        err.message?.startsWith("Conflict")
+          ? t(
+              "Tree changed. Close and reopen settings.",
+              "تغيّرت الشجرة. أغلق الإعدادات وأعد فتحها.",
+            )
+          : t("Could not save. Try again.", "تعذر الحفظ. حاول مجددًا.");
+    } finally {
+      busy = select.disabled = save.disabled = cancel.disabled = false;
+      dialog.oncancel = null;
+    }
+  };
+  dialog.showModal();
+}
 async function run(a, v, p = {}) {
   if (busy) return;
   busy = true;
   $("error").textContent = "";
   try {
+    if (a === "tree-default") return await editTreeDefault();
     if (a === "access") {
       await home(v);
       const section = $("access");

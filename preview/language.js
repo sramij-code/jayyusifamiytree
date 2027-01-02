@@ -88,7 +88,6 @@ function setTreeLanguage(value) {
     ["btn-close-modal", "Close", "إغلاق"],
   ])
     byId(id).setAttribute("aria-label", tr(en, ar));
-  text("#my-menu", "My menu", "لغة قائمتي");
   text("#tree-default", "Tree default", "لغة الشجرة");
   text("#menu-language option[value=auto]", "Use tree default", "حسب الشجرة");
   prepareNameField(byId("modal-name"));

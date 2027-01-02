@@ -193,7 +193,11 @@ try {
     "Four decisions in one review session retained both approved siblings and excluded both declines.",
   );
   async function choose(page, choice, lang) {
-    const select = page.locator("#menu-language");
+    const select = page.getByRole("combobox", {
+      name: "Language / اللغة",
+      exact: true,
+    });
+    assert.equal(await select.getAttribute("id"), "menu-language");
     await select.selectOption(choice);
     await page
       .locator('html[lang="' + lang + '"] #menu-language:enabled')

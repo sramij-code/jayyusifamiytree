@@ -20,7 +20,6 @@ function menuLocale(value) {
   const root = document.documentElement;
   root.lang = value === "ar" ? "ar" : "en";
   root.dir = t("ltr", "rtl");
-  $("menu-label").textContent = t("My menu", "لغة قائمتي");
   $("menu-language").options[0].textContent = t("Automatic", "تلقائي");
 }
 function accountHeader() {

@@ -103,7 +103,7 @@ html += `
 <div id="propose-bar" style="direction:ltr;justify-content:space-between">
 <a id="library" href="./index.html" style="color:inherit">← Grove</a>
 <span id="sync" role="status">Preview · Reload clears edits</span><button class="pb-btn" id="retry" hidden>Retry save</button>
-<label class="language-control" hidden><span id="my-menu"></span><select id="menu-language"><option value="auto">Auto</option><option value="ar">العربية</option><option value="en">English</option></select></label><span role="alert" id="menu-error"></span>
+<label class="language-control" hidden><bdi dir="ltr" lang="en">Language / <span lang="ar" dir="rtl">اللغة</span></bdi><select id="menu-language"><option value="auto">Auto</option><option value="ar">العربية</option><option value="en">English</option></select></label><span role="alert" id="menu-error"></span>
 <label class="language-control" hidden><span id="tree-default"></span><select id="tree-language" aria-label="Tree language · لغة الشجرة" title="Tree language for everyone · لغة الشجرة للجميع"><option value="ar">العربية</option><option value="en">English</option></select></label>
 <button class="pb-btn" id="undo" disabled>Undo</button>
 </div>

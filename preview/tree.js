@@ -21,7 +21,11 @@ function grovePersonLabels(people) {
 }
 function saveChart() {
   if (cloud?.owner)
-    cloud.save({ people: state.people, partnerships: state.partnerships });
+    cloud.save({
+      language,
+      people: state.people,
+      partnerships: state.partnerships,
+    });
 }
 const byId = (id) => document.getElementById(id);
 const familyData = {
@@ -101,6 +105,7 @@ function previewChange(item) {
 function start(sample, preview) {
   initState();
   if (cloud?.owner || cloud?.contributor) enableParentChanges();
+  if (cloud?.owner) installLanguagePicker();
   if (sample) {
     state.visibleNodes = new Set(Object.keys(state.people));
     state.expandedNodes = new Set(state.visibleNodes);
@@ -143,7 +148,7 @@ function start(sample, preview) {
         .filter((d) => d.id === preview.id)
         .classed("pending-change", true)
         .select(".node-sub-text")
-        .text("Pending approval");
+        .text(tr("Pending approval", "بانتظار الموافقة"));
     };
   }
   render(false);
@@ -189,7 +194,7 @@ if (cloud) {
         const here = document.createElement("span");
         here.className = "also-here";
         here.hidden = true;
-        here.dir = "ltr";
+        here.dir = "auto";
         byId("panel-name").after(here);
         cloud.track(
           () =>
@@ -206,10 +211,17 @@ if (cloud) {
         requestAnimationFrame(() => centerOnNode(focus));
       }
     } else if (owner) firstAncestor();
-    else byId("sync").textContent = "No people added yet";
+    else
+      byId("sync").textContent = tr(
+        "No people added yet",
+        "لم تتم إضافة أشخاص بعد",
+      );
   });
-} else if (location.search === "?new") firstAncestor();
-else {
+} else if (location.search === "?new") {
+  setTreeLanguage("en");
+  firstAncestor();
+} else {
+  setTreeLanguage("en");
   person("p1", "يوسف", 0);
   person("p2", "ليلى", 0, "female");
   person("p3", "عمر", 1);
@@ -245,7 +257,13 @@ function parentChoices(chart, child) {
 function moveChild(chart, child, pairId) {
   const source = currentParents(chart, child);
   const dest = parentChoices(chart, child).find((p) => p.id === pairId);
-  if (!dest) throw Error("Parents changed. Reload the tree and try again.");
+  if (!dest)
+    throw Error(
+      tr(
+        "Parents changed. Reload the tree and try again.",
+        "تغيّر الوالدان. أعد تحميل الشجرة وحاول مجددًا.",
+      ),
+    );
   source.children = source.children.filter((id) => id !== child);
   if (!source.children.length && !source.partners[1])
     chart.partnerships.splice(chart.partnerships.indexOf(source), 1);
@@ -255,10 +273,12 @@ function moveChild(chart, child, pairId) {
 function enableParentChanges() {
   const button = document.createElement("button");
   button.id = "parents";
-  button.dir = "ltr";
+  button.dir = "auto";
   button.hidden = true;
   button.className = "panel-btn";
-  button.textContent = cloud.owner ? "Edit parents" : "Suggest parents";
+  button.textContent = cloud.owner
+    ? tr("Edit parents", "تعديل الوالدين")
+    : tr("Suggest parents", "اقتراح تعديل الوالدين");
   byId("panel-divider").after(button);
   const show = showNodePanel;
   showNodePanel = (id) => {
@@ -273,40 +293,49 @@ function parentDialog(child) {
   const choices = parentChoices(state, child);
   const dialog = document.createElement("dialog");
   dialog.id = "suggestion";
-  dialog.dir = "ltr";
+  dialog.dir = treeDirection();
   dialog.setAttribute("aria-labelledby", "parent-title");
   dialog.innerHTML = `<form>
-    <h2 id="parent-title">${cloud.owner ? "Edit parents" : "Suggest parents"}</h2>
-    <p>Child · <strong dir="auto"></strong></p>
-    <p>Current parents · <bdi></bdi></p>
-    <label>New parents<select name="parents" required></select></label>
+    <h2 id="parent-title">${cloud.owner ? tr("Edit parents", "تعديل الوالدين") : tr("Suggest parents", "اقتراح تعديل الوالدين")}</h2>
+    <p>${tr("Child ·", "الابن أو الابنة ·")} <strong dir="auto"></strong></p>
+    <p>${tr("Current parents ·", "الوالدان الحاليان ·")} <bdi></bdi></p>
+    <label>${tr("New parents", "الوالدان بعد التعديل")}<select name="parents" required></select></label>
     <p class="explain"></p>
-    ${cloud.owner ? "" : '<label>Note for the owner (optional)<input dir="auto" maxlength="300" name="note"></label>'}
-    <p role="alert"></p><button type="button">Cancel</button>
-    <button type="submit">${cloud.owner ? "Save parents" : "Send for review"}</button></form>`;
+    ${cloud.owner ? "" : `<label>${tr("Note for the owner (optional)", "ملاحظة للمالك (اختياري)")}<input dir="auto" maxlength="300" name="note"></label>`}
+    <p role="alert"></p><button type="button">${tr("Cancel", "إلغاء")}</button>
+    <button type="submit">${cloud.owner ? tr("Save parents", "حفظ الوالدين") : tr("Send for review", "إرسال للمراجعة")}</button></form>`;
   document.body.append(dialog);
   const form = dialog.querySelector("form");
   const select = form.elements.parents;
   const labels = grovePersonLabels(state.people);
   const names = (p) =>
     p.partners
-      .map((id) => (id ? state.people[id].name : "Unknown"))
+      .map((id) => (id ? state.people[id].name : tr("Unknown", "غير معروف")))
       .join(" + ");
   dialog.querySelector("strong").textContent = state.people[child].name;
   dialog.querySelector("bdi").textContent = names(source);
-  select.add(new Option("Choose a couple", ""));
+  select.add(new Option(tr("Choose a couple", "اختر الوالدين"), ""));
   for (const p of choices)
     select.add(new Option(names(p) + " · " + labels.get(p.partners[1]), p.id));
   const [cancel, send] = form.querySelectorAll("button");
   dialog.querySelector(".explain").textContent = choices.length
     ? cloud.owner
-      ? "This updates only this child for everyone."
-      : "Only this child will move, after owner approval."
-    : "No other couple is recorded for this father. Add or suggest the missing spouse first.";
+      ? tr(
+          "This updates only this child for everyone.",
+          "سيظهر التعديل للجميع ويخص هذا الشخص فقط.",
+        )
+      : tr(
+          "Only this child will move, after owner approval.",
+          "يتغيّر والدا هذا الشخص فقط بعد موافقة المالك.",
+        )
+    : tr(
+        "No other couple is recorded for this father. Add or suggest the missing spouse first.",
+        "لا توجد زوجة أخرى مسجّلة لهذا الأب. أضف الزوجة أو اقترح إضافتها أولًا.",
+      );
   if (!choices.length) {
     select.disabled = select.parentElement.hidden = send.hidden = true;
     if (form.elements.note) form.elements.note.parentElement.hidden = true;
-    cancel.textContent = "Close";
+    cancel.textContent = tr("Close", "إغلاق");
   }
   cancel.onclick = () => dialog.close();
   dialog.onclose = () => dialog.remove();
@@ -338,8 +367,10 @@ function parentDialog(child) {
           note: form.elements.note.value,
         });
         hideNodePanel();
-        byId("sync").textContent =
-          "Sent for owner review · See My suggestions. The tree changes after approval.";
+        byId("sync").textContent = tr(
+          "Sent for owner review · See My suggestions. The tree changes after approval.",
+          "أُرسل للمراجعة · راجع اقتراحاتي. تتغيّر الشجرة بعد الموافقة.",
+        );
       }
       dialog.close();
     } catch (error) {
@@ -354,9 +385,9 @@ function parentDialog(child) {
 function enableSuggestions() {
   const button = document.createElement("button");
   button.id = "suggest";
-  button.textContent = "Suggest change";
+  button.textContent = tr("Suggest change", "اقتراح تعديل");
   button.className = "panel-btn";
-  button.dir = "ltr";
+  button.dir = "auto";
   byId("panel-divider").after(button);
   button.onclick = () => {
     const target = state.selectedNodeId;
@@ -364,38 +395,47 @@ function enableSuggestions() {
     if (!person) return;
     const dialog = document.createElement("dialog");
     dialog.id = "suggestion";
-    dialog.dir = "ltr";
+    dialog.dir = treeDirection();
     dialog.setAttribute("aria-labelledby", "suggest-title");
     dialog.innerHTML = `<form>
-  <h2 id="suggest-title">Suggest a change</h2>
-  <p>For <bdi></bdi> · Only the owner can approve changes.</p>
+  <h2 id="suggest-title">${tr("Suggest a change", "اقتراح تعديل")}</h2>
+  <p>${tr("For", "للشخص")} <bdi></bdi> · ${tr("Only the owner can approve changes.", "المالك وحده يستطيع اعتماد التعديلات.")}</p>
   <p class="also-here" hidden></p>
-  <label>Change<select name="kind">
-  <option value="son">Add son</option><option value="daughter">Add daughter</option>
-  <option value="rename">Correct name</option></select></label>
-  <label>Other parent<select name="pair" required></select></label>
-  <label>Name<input dir="auto" required maxlength="100" name="name"></label>
+  <label>${tr("Change", "التعديل")}<select name="kind">
+  <option value="son">${tr("Add son", "إضافة ابن")}</option><option value="daughter">${tr("Add daughter", "إضافة ابنة")}</option>
+  <option value="rename">${tr("Correct name", "تصحيح الاسم")}</option></select></label>
+  <label>${tr("Other parent", "الوالد الآخر")}<select name="pair" required></select></label>
+  <label>${tr("Name", "الاسم")}<input dir="auto" required maxlength="100" name="name"></label>
   <p id="existing" role="status" hidden></p>
-  <label>Note for the owner (optional)<input dir="auto" maxlength="300" name="note"></label>
-  <p role="alert"></p><button type="button">Cancel</button> <button type="submit">Send for review</button></form>`;
+  <label>${tr("Note for the owner (optional)", "ملاحظة للمالك (اختياري)")}<input dir="auto" maxlength="300" name="note"></label>
+  <p role="alert"></p><button type="button">${tr("Cancel", "إلغاء")}</button> <button type="submit">${tr("Send for review", "إرسال للمراجعة")}</button></form>`;
     document.body.append(dialog);
     dialog.querySelector("bdi").textContent = person.name;
     const form = dialog.querySelector("form");
     const { kind, pair } = form.elements;
-    if (person.gender === "male") kind.add(new Option("Add wife", "wife"));
+    if (person.gender === "male")
+      kind.add(new Option(tr("Add wife", "إضافة زوجة"), "wife"));
     if (currentParents(state, target))
-      kind.add(new Option("Correct parents", "parents"));
+      kind.add(new Option(tr("Correct parents", "تصحيح الوالدين"), "parents"));
     let unknown = false;
     for (const pp of state.partnerships) {
       if (!pp.partners.includes(target)) continue;
       const other = pp.partners.find((x) => x && x !== target);
       if (!other) unknown = true;
-      pair.add(new Option(other ? state.people[other].name : "Unknown", pp.id));
+      pair.add(
+        new Option(
+          other ? state.people[other].name : tr("Unknown", "غير معروف"),
+          pp.id,
+        ),
+      );
     }
     if (person.gender === "male" && !unknown)
-      pair.add(new Option("Unknown", "none"));
+      pair.add(new Option(tr("Unknown", "غير معروف"), "none"));
     if (pair.length > 1)
-      pair.add(new Option("Choose a parent", "", true, true), 0);
+      pair.add(
+        new Option(tr("Choose a parent", "اختر أحد الوالدين"), "", true, true),
+        0,
+      );
     if (!pair.length) kind.value = "rename";
     kind.onchange = () => {
       if (kind.value === "parents") {
@@ -417,9 +457,9 @@ function enableSuggestions() {
       });
       byId("existing").hidden = !names.length;
       byId("existing").textContent = names.length
-        ? "Similar name in this branch · " +
+        ? tr("Similar name in this branch · ", "اسم مشابه في هذا الفرع · ") +
           names.join(", ") +
-          ". Check before sending."
+          tr(". Check before sending.", ". تحقّق قبل الإرسال.")
         : "";
     };
     const [cancel, send] = form.querySelectorAll("button");
@@ -437,16 +477,25 @@ function enableSuggestions() {
         await cloud.suggest({ ...payload, target });
         dialog.close();
         hideNodePanel();
-        byId("sync").textContent =
-          "Sent for owner review · See My suggestions. The tree changes after approval.";
+        byId("sync").textContent = tr(
+          "Sent for owner review · See My suggestions. The tree changes after approval.",
+          "أُرسل للمراجعة · راجع اقتراحاتي. تتغيّر الشجرة بعد الموافقة.",
+        );
       } catch (error) {
         dialog.querySelector("[role=alert]").textContent = error.message;
         cancel.disabled = send.disabled = false;
         dialog.oncancel = null;
       }
     };
-    if (byId("sync").textContent.startsWith("Sent for owner review"))
-      byId("sync").textContent = "Select a person to suggest changes";
+    if (
+      byId("sync").textContent.startsWith(
+        tr("Sent for owner review", "أُرسل للمراجعة"),
+      )
+    )
+      byId("sync").textContent = tr(
+        "Select a person to suggest changes",
+        "اختر شخصًا لاقتراح تعديل",
+      );
     dialog.showModal();
   };
 }

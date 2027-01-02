@@ -36,7 +36,7 @@ function render(animate = false) {
   // Update status bar
   const total = Object.keys(state.people).length;
   const el = document.getElementById('status-nodes');
-  if (el) el.textContent = `NODES: ${total}`;
+  if (el) el.textContent = `${tr('Nodes','الأشخاص')}: ${total}`;
 }
 
 // Node label: the Arabic name plus its English transliteration in parentheses.

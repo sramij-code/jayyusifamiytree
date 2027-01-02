@@ -31,6 +31,16 @@ for (const name of ["render", "search"]) {
       ? "function renderNodes(layout, animate) {"
       : "function renderSearchResults(query, container) {";
   const output = source
+    .replace("NODES: ${total}", "${tr('Nodes','الأشخاص')}: ${total}")
+    .replace(
+      "اكتب اسماً للبحث...",
+      "' + tr('Type a name to search…','اكتب اسماً للبحث…') + '",
+    )
+    .replace("لا توجد نتائج", "' + tr('No results','لا توجد نتائج') + '")
+    .replace(
+      "`... و${filtered.length - 50} آخرين`",
+      "tr(`… ${filtered.length - 50} more`,`… و${filtered.length - 50} آخرين`)",
+    )
     .replace(
       start,
       start + "\n  const personLabels = grovePersonLabels(state.people);",
@@ -59,11 +69,14 @@ for (const name of ["render", "search"]) {
 const editPath = "dist/assets/js/edit.js";
 writeFileSync(
   editPath,
-  readFileSync(editPath, "utf8").replace(
-    "input.id = 'inline-name-editor';",
-    "$& input.dataset.person = personId;",
-  ),
+  readFileSync(editPath, "utf8")
+    .replace(
+      "input.id = 'inline-name-editor';",
+      "$& input.dataset.person = personId;",
+    )
+    .replace("'تأكيد الحذف ✕'", "tr('Confirm delete ✕','تأكيد الحذف ✕')"),
 );
+cpSync("language.js", "dist/language.js");
 cpSync("tree.js", "dist/tree.js");
 let html = source
   .slice(0, end)
@@ -84,6 +97,7 @@ html += `
 <div id="propose-bar" style="direction:ltr;justify-content:space-between">
 <a id="library" href="./index.html" style="color:inherit">← Grove</a>
 <span id="sync" role="status">Preview · Reload clears edits</span><button class="pb-btn" id="retry" hidden>Retry save</button>
+<select id="tree-language" hidden aria-label="Tree language · لغة الشجرة" title="Tree language for everyone · لغة الشجرة للجميع"><option value="ar">العربية</option><option value="en">English</option></select>
 <button class="pb-btn" id="undo" disabled>Undo</button>
 </div>
 <style>
@@ -106,7 +120,13 @@ html += `
 .review-preview #sync {max-height:22vh;overflow:auto}
 .review-preview .pending-change .node-rect {fill:#fff2d5!important;stroke:#a56709!important;stroke-width:2px!important;stroke-dasharray:5 3}
 .review-preview .pending-change .node-sub-text {fill:#754409!important;font:bold 10px system-ui}
-#parents[hidden] {display:none}
+html[lang=en] :is(#node-panel,#modal,.modal-select) {direction:ltr}
+html[lang=ar] :is(#suggestion,#suggestion h2,#sync,#sidebar-actions button,#search-label,#tree-mode,#status-nodes) {font-family:var(--arabic),system-ui;letter-spacing:normal}
+html[lang=ar] #sync {direction:rtl;font-size:13px}
+html[lang=ar] #sidebar-title {font:600 19px var(--arabic),system-ui;letter-spacing:normal}
+#modal-name {unicode-bidi:plaintext}
+#tree-language {font:600 14px system-ui;color:inherit;background:var(--sidebar-bg);border:1px solid currentColor;border-radius:12px;padding:5px 8px}
+#tree-language[hidden],#parents[hidden] {display:none}
 #parents {background:#e0eee6;color:#154e41}
 #node-panel {max-width:calc(100vw - 20px);flex-wrap:wrap;justify-content:center}
 #suggestion .explain {font-size:14px;color:#476359}
@@ -126,5 +146,5 @@ html += `
 <br><button style="padding:10px">Start tree</button> <a href="./index.html">Cancel</a></form>
 </dialog>
 ${scripts.map((s) => '<script src="' + s + '.js"></script>').join("\n")}
-<script src="cloud.js"></script><script src="tree.js"></script></body></html>`;
+<script src="language.js"></script><script src="cloud.js"></script><script src="tree.js"></script></body></html>`;
 writeFileSync("dist/tree.html", html);

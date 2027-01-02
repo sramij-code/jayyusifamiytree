@@ -2,6 +2,10 @@
 
 **[Grove](https://sramij-code.github.io/jayyusifamiytree/preview/) now supports Google sign-in.** A real owner account reached the private library and stayed signed in after a refresh. Guest edits remain temporary.
 
+## Interactive tree language
+
+The owner can choose العربية or English from the toolbar. Saved charts default to Arabic. The setting saves with the chart, so it follows the tree across devices, contributor sessions and read-only previews. Reopen the tree to see the latest choice. Restoring a chart version also restores its language. Grove's library and sharing dashboard remain in English. Names and notes stay as entered.
+
 ## Correcting a child's parents
 
 Adding a spouse leaves existing children’s parent links unchanged. In the interactive tree, select the child and use **Edit parents** as owner or **Suggest parents** as contributor. Choose an existing couple with the same father. Save or send for review. Repeat for each sibling. A proposal stays private to the contributor and owner until approval. Competing changes to the same parent link require fresh review.

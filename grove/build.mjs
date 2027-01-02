@@ -33,7 +33,7 @@ await build({
 await import("./viewer-build.mjs");
 for (const page of ["dist/index.html", "dist/tree.html"]) {
   const html = readFileSync(page, "utf8").replace(
-    /"(app\.js|style\.css|cloud\.js|tree\.js|assets\/js\/(?:edit|core\/(?:render|search))\.js)"/g,
+    /"(app\.js|style\.css|cloud\.js|language\.js|tree\.js|assets\/js\/(?:edit|core\/(?:render|search))\.js)"/g,
     (_, file) => {
       const version = createHash("sha256")
         .update(readFileSync("dist/" + file))

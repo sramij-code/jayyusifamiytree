@@ -77,7 +77,7 @@ function renderSearchResults(query, container) {
 
   if (!q) {
     if (label) label.textContent = `> INDEX [${all.length} ENTRIES]`;
-    container.innerHTML = '<div class="search-empty">اكتب اسماً للبحث...</div>';
+    container.innerHTML = '<div class="search-empty">' + tr('Type a name to search…','اكتب اسماً للبحث…') + '</div>';
     return;
   }
 
@@ -98,7 +98,7 @@ function renderSearchResults(query, container) {
   if (label) label.textContent = `> INDEX [${filtered.length} RESULTS]`;
 
   if (filtered.length === 0) {
-    container.innerHTML = '<div class="search-empty">لا توجد نتائج</div>';
+    container.innerHTML = '<div class="search-empty">' + tr('No results','لا توجد نتائج') + '</div>';
     return;
   }
 
@@ -156,7 +156,7 @@ function renderSearchResults(query, container) {
   if (filtered.length > 50) {
     const more = document.createElement('div');
     more.className = 'search-empty';
-    more.textContent = `... و${filtered.length - 50} آخرين`;
+    more.textContent = tr(`… ${filtered.length - 50} more`,`… و${filtered.length - 50} آخرين`);
     container.appendChild(more);
   }
 }

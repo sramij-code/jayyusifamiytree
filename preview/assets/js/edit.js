@@ -225,7 +225,7 @@ function requestDeletePerson(personId) {
 
   if (_deleteArmedFor !== personId) {
     _deleteArmedFor = personId;
-    if (btn) { btn.textContent = 'تأكيد الحذف ✕'; btn.classList.add('danger'); }
+    if (btn) { btn.textContent = tr('Confirm delete ✕','تأكيد الحذف ✕'); btn.classList.add('danger'); }
     if (_deleteTimer) clearTimeout(_deleteTimer);
     _deleteTimer = setTimeout(resetDeleteArm, 4000);
     return;

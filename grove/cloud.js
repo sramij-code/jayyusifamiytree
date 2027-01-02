@@ -51,10 +51,12 @@ if (tid) {
   review.id = "review-link";
   review.setAttribute("aria-live", "polite");
   let reviewVersion = 0;
+  let lastCount = null;
   function showCount(count) {
+    lastCount = count;
     const label = window.groveCloud.owner
-      ? "Review suggestions"
-      : "My suggestions";
+      ? tr("Review suggestions", "مراجعة الاقتراحات")
+      : tr("My suggestions", "اقتراحاتي");
     review.textContent = label + (count == null ? "" : " (" + count + ")");
     review.classList.toggle("waiting", count > 0);
   }
@@ -74,22 +76,28 @@ if (tid) {
     if (saving || !pending || stopped) return;
     saving = true;
     retry.hidden = true;
-    message("Saving…");
+    message(tr("Saving…", "جارٍ الحفظ…"));
     const doc = pending;
     try {
       const { data, error } = await rpc({ expected: revision, doc });
       if (error) throw error;
       revision = data.revision;
       if (pending === doc) pending = null;
-      message("Saved");
+      message(tr("Saved", "تم الحفظ"));
     } catch (error) {
       const conflict = error.message?.startsWith("Conflict");
       message(
         conflict
-          ? "Not saved · Newer version exists. Reload to discard edits."
+          ? tr(
+              "Not saved · Newer version exists. Reload to discard edits.",
+              "لم يتم الحفظ · توجد نسخة أحدث. أعد التحميل لتجاهل تعديلاتك.",
+            )
           : error.code === "P0001"
-            ? "Not saved · " + error.message
-            : "Not saved · Check connection",
+            ? tr("Not saved · ", "لم يتم الحفظ · ") + error.message
+            : tr(
+                "Not saved · Check connection",
+                "لم يتم الحفظ · تحقق من الاتصال",
+              ),
       );
       retry.hidden = conflict;
       saving = false;
@@ -101,6 +109,8 @@ if (tid) {
   retry.onclick = flush;
   window.groveCloud = {
     owner: false,
+    preview: proposal !== null,
+    translateCount: () => showCount(lastCount),
     existing,
     track(getTarget) {
       let last = null,
@@ -110,7 +120,10 @@ if (tid) {
       const paint = (n) => {
         for (const el of document.querySelectorAll(".also-here")) {
           const label = n
-            ? n + (n === 1 ? " other person here" : " others here")
+            ? tr(
+                n + (n === 1 ? " other person here" : " others here"),
+                "آخرون هنا · " + n,
+              )
             : "";
           if (el.textContent !== label) el.textContent = label;
           el.hidden = !n;
@@ -163,7 +176,10 @@ if (tid) {
         throw Error(
           error.code === "P0001"
             ? error.message
-            : "Unable to send. Check your connection.",
+            : tr(
+                "Unable to send. Check your connection.",
+                "تعذّر الإرسال. تحقق من الاتصال.",
+              ),
         );
       refreshCount();
     },
@@ -220,18 +236,30 @@ if (tid) {
           }
           document.body.classList.add("review-preview");
           document.getElementById("tree-mode").textContent = "> PENDING CHANGE";
+          setTreeLanguage(data.document.language);
           const description =
             item.kind === "parents"
-              ? item.target + " · Parents " + item.other + " + " + item.name
+              ? item.target +
+                tr(" · Parents ", " · الوالدان ") +
+                item.other +
+                " + " +
+                item.name
               : item.kind === "rename"
                 ? item.target + " → " + item.name
                 : item.name +
                   " · " +
-                  item.kind +
-                  " of " +
+                  tr(
+                    item.kind,
+                    { son: "ابن", daughter: "ابنة", wife: "زوجة" }[item.kind],
+                  ) +
+                  tr(" of ", " ") +
                   item.target +
-                  (item.other ? " and " + item.other : "");
-          message("Pending · " + description + " · Read-only preview");
+                  (item.other ? tr(" and ", " و") + item.other : "");
+          message(
+            tr("Pending · ", "قيد المراجعة · ") +
+              description +
+              tr(" · Read-only preview", " · معاينة فقط"),
+          );
           fitToolbar();
           ready(structuredClone(data.document), false, item);
           document.addEventListener("visibilitychange", () => {
@@ -243,19 +271,23 @@ if (tid) {
         if (data.owner) {
           back.textContent = "← Sharing & contributors";
           const note = document.createElement("p");
-          note.dir = "ltr";
+          note.id = "access-note";
           note.className = "modal-field";
           note.textContent =
             "Adding a relative doesn’t grant access. Use Sharing & contributors to invite them.";
           document.getElementById("modal-name").parentElement.after(note);
         }
         this.contributor = data.contributor;
+        setTreeLanguage(data.document?.language);
         message(
           data.owner
-            ? "Saved"
+            ? tr("Saved", "تم الحفظ")
             : data.contributor
-              ? "Select a person to suggest changes"
-              : "View only",
+              ? tr(
+                  "Select a person to suggest changes",
+                  "اختر شخصًا لاقتراح تعديل",
+                )
+              : tr("View only", "للعرض فقط"),
         );
         if (data.owner || data.contributor) {
           review.href = back.href + "#suggestions";
@@ -277,7 +309,12 @@ if (tid) {
               data.contributor !== this.contributor
             ) {
               if (document.querySelector("#suggestion[open]"))
-                message("Tree changed · Reload before sending");
+                message(
+                  tr(
+                    "Tree changed · Reload before sending",
+                    "تغيّرت الشجرة · أعد التحميل قبل الإرسال",
+                  ),
+                );
               else location.reload();
             }
           };

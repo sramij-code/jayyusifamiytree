@@ -143,6 +143,7 @@
 <div id="propose-bar" style="direction:ltr;justify-content:space-between">
 <a id="library" href="./index.html" style="color:inherit">← Grove</a>
 <span id="sync" role="status">Preview · Reload clears edits</span><button class="pb-btn" id="retry" hidden>Retry save</button>
+<select id="tree-language" hidden aria-label="Tree language · لغة الشجرة" title="Tree language for everyone · لغة الشجرة للجميع"><option value="ar">العربية</option><option value="en">English</option></select>
 <button class="pb-btn" id="undo" disabled>Undo</button>
 </div>
 <style>
@@ -165,7 +166,13 @@
 .review-preview #sync {max-height:22vh;overflow:auto}
 .review-preview .pending-change .node-rect {fill:#fff2d5!important;stroke:#a56709!important;stroke-width:2px!important;stroke-dasharray:5 3}
 .review-preview .pending-change .node-sub-text {fill:#754409!important;font:bold 10px system-ui}
-#parents[hidden] {display:none}
+html[lang=en] :is(#node-panel,#modal,.modal-select) {direction:ltr}
+html[lang=ar] :is(#suggestion,#suggestion h2,#sync,#sidebar-actions button,#search-label,#tree-mode,#status-nodes) {font-family:var(--arabic),system-ui;letter-spacing:normal}
+html[lang=ar] #sync {direction:rtl;font-size:13px}
+html[lang=ar] #sidebar-title {font:600 19px var(--arabic),system-ui;letter-spacing:normal}
+#modal-name {unicode-bidi:plaintext}
+#tree-language {font:600 14px system-ui;color:inherit;background:var(--sidebar-bg);border:1px solid currentColor;border-radius:12px;padding:5px 8px}
+#tree-language[hidden],#parents[hidden] {display:none}
 #parents {background:#e0eee6;color:#154e41}
 #node-panel {max-width:calc(100vw - 20px);flex-wrap:wrap;justify-content:center}
 #suggestion .explain {font-size:14px;color:#476359}
@@ -192,8 +199,8 @@
 <script src="assets/js/core/state.js"></script>
 <script src="assets/js/core/layout.js"></script>
 <script src="assets/js/core/links.js"></script>
-<script src="assets/js/core/render.js?v=8dc2cef8fe5c"></script>
+<script src="assets/js/core/render.js?v=5fa1ae061c02"></script>
 <script src="assets/js/core/interactions.js"></script>
-<script src="assets/js/core/search.js?v=559eed4d0aa2"></script>
-<script src="assets/js/edit.js?v=94d3d6a7b064"></script>
-<script src="cloud.js?v=e6b9d4faa181"></script><script src="tree.js?v=582fa7adf5ab"></script></body></html>
+<script src="assets/js/core/search.js?v=0bc1ae14caf5"></script>
+<script src="assets/js/edit.js?v=57d10c4b6e2c"></script>
+<script src="language.js?v=0ea3f73645fd"></script><script src="cloud.js?v=4546b3c85006"></script><script src="tree.js?v=7a88370d7d90"></script></body></html>

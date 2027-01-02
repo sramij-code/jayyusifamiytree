@@ -150,7 +150,9 @@ try {
   await a.getByLabel("New tree name").fill("Cedar");
   await a.getByText("Create tree").click();
   await a.locator("#ancestor").fill("سامي");
-  await a.getByText("Start tree").click();
+  await a.locator("#first button").click();
+  await a.locator("#sync").getByText("تم الحفظ").waitFor();
+  await a.locator("#tree-language").selectOption("en");
   await a.locator("#sync").getByText("Saved").waitFor();
   await a.locator("#btn-add-relative").click();
   await a.locator("#modal-name").fill("Adam");
@@ -178,6 +180,8 @@ try {
   await b.locator(".node-group").nth(1).waitFor();
   assert.equal(await b.locator("#btn-add-relative").isVisible(), false);
   assert.equal(await b.locator("#review-link").isVisible(), false);
+  assert.equal(await b.locator("#tree-language").isVisible(), false);
+  assert.equal(await b.locator("html").getAttribute("lang"), "en");
   await a.getByText("Revoke", { exact: true }).click();
   await a.getByText("Revoke", { exact: true }).waitFor({ state: "detached" });
   await b.reload();
@@ -436,6 +440,45 @@ async function checkCollaboration(owner, b) {
       .locator("#suggestion select[name=parents]")
       .selectOption({ index: 1 });
   };
+  const picker = owner.locator("#tree-language");
+  assert.equal(await picker.inputValue(), "en");
+  await picker.selectOption("ar");
+  await owner.locator("#sync").getByText("تم الحفظ").waitFor();
+  await owner.reload();
+  await b.reload();
+  for (const p of [owner, b]) {
+    await adam(p).click();
+    assert.equal(await p.locator("html").getAttribute("lang"), "ar");
+    assert.equal(await p.locator("#tree-language").isVisible(), p === owner);
+    const parents = p.locator("#parents");
+    assert.equal(
+      await parents.textContent(),
+      p === owner ? "تعديل الوالدين" : "اقتراح تعديل الوالدين",
+    );
+    await parents.click();
+    const dialog = p.locator("#suggestion");
+    assert.equal(await dialog.getAttribute("dir"), "rtl");
+    assert.equal(
+      await dialog.locator("button[type=submit]").textContent(),
+      p === owner ? "حفظ الوالدين" : "إرسال للمراجعة",
+    );
+    assert.ok((await dialog.innerText()).includes("Adam"));
+    await dialog.getByText("إلغاء").click();
+    await p.locator("#btn-close-panel").click();
+    assert.ok(
+      await p.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+  }
+  await picker.selectOption("en");
+  await owner.locator("#sync").getByText("Saved").waitFor();
+  await c.reload();
+  await adam(c).waitFor();
+  assert.equal(await c.locator("html").getAttribute("lang"), "en");
+  console.log(
+    "Shared language, Arabic parent dialogs and owner-only controls passed",
+  );
   await correct(owner);
   await owner.getByText("Save parents").click();
   await owner.locator("#sync").getByText("Saved").waitFor();

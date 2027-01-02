@@ -1,0 +1,151 @@
+// The chart owns the language. Never translate person names or notes.
+let language = "en";
+function tr(en, ar) {
+  return language === "ar" ? ar : en;
+}
+function treeDirection() {
+  return tr("ltr", "rtl");
+}
+function setTreeLanguage(value) {
+  language = value === "en" ? "en" : "ar";
+  const root = document.documentElement;
+  root.lang = language;
+  root.dir = treeDirection();
+  document.title = tr("Grove · Family tree", "Grove · شجرة العائلة");
+  const text = (selector, en, ar) => {
+    const el = document.querySelector(selector);
+    if (el) el.textContent = tr(en, ar);
+  };
+  byId("sidebar-title").firstChild.nodeValue = tr(
+    "FAMILY_TREE.EXE",
+    "شجرة العائلة",
+  );
+  byId("sidebar-subtitle").textContent = "Grove";
+  text("#btn-expand-all", "▶▶ Expand all", "▶▶ توسيع الكل");
+  text("#btn-collapse-all", "◀◀ Collapse all", "◀◀ طي الكل");
+  text("#search-label", "Search", "بحث");
+  byId("search-input").placeholder = tr(
+    "Arabic or English…",
+    "بالعربية أو الإنجليزية…",
+  );
+  text("#reset-label", "Opening view", "العرض الأولي");
+  text("#full-label", "Whole tree", "الشجرة كاملة");
+  for (const id of ["reset", "full"])
+    byId(id + "-label").parentElement.title = byId(id + "-label").textContent;
+  text(
+    ".canvas-hint",
+    "Scroll to zoom · Drag to pan · Click to expand",
+    "مرّر للتكبير والتصغير · اسحب للتحريك · انقر للتوسيع",
+  );
+  text("#btn-expand-level", "One level", "مستوى واحد");
+  text("#modal-title span", "Add relative", "إضافة قريب");
+  text("label[for=modal-relation]", "Relationship", "العلاقة");
+  text("label[for=modal-name]", "Name", "الاسم");
+  byId("modal-name").placeholder = tr("Enter name…", "أدخل الاسم…");
+  text(
+    "#modal-terminal-hint",
+    "Daughters and wives cannot have relatives added from their cards.",
+    "لا يمكن إضافة أقارب من بطاقة الابنة أو الزوجة.",
+  );
+  text("#modal-gender-field .modal-label", "Gender", "الجنس");
+  text("input[value=male] + span", "Male", "ذكر");
+  text("input[value=female] + span", "Female", "أنثى");
+  text("#btn-save-relative", "Save", "حفظ");
+  for (const [value, en, ar] of [
+    ["son", "Son", "ابن"],
+    ["daughter", "Daughter", "ابنة"],
+    ["wife", "Wife", "زوجة"],
+    ["father", "Father", "أب"],
+  ])
+    text("#modal-relation option[value=" + value + "]", en, ar);
+  for (const [id, en, ar] of [
+    ["zoom-in", "Zoom in", "تكبير"],
+    ["zoom-out", "Zoom out", "تصغير"],
+    ["fit", "Fit tree", "ملاءمة الشجرة"],
+    ["btn-close-panel", "Close", "إغلاق"],
+    ["btn-close-modal", "Close", "إغلاق"],
+  ])
+    byId(id).setAttribute("aria-label", tr(en, ar));
+  text("#undo", "Undo", "تراجع");
+  text("#retry", "Retry save", "إعادة محاولة الحفظ");
+  text("#suggest", "Suggest change", "اقتراح تعديل");
+  if (cloud) {
+    text(
+      "#parents",
+      cloud.owner ? "Edit parents" : "Suggest parents",
+      cloud.owner ? "تعديل الوالدين" : "اقتراح تعديل الوالدين",
+    );
+    text(
+      "#library",
+      cloud.owner
+        ? "← Sharing & contributors"
+        : cloud.preview
+          ? "← Back to suggestions"
+          : "← Tree & sharing",
+      cloud.owner
+        ? "← المشاركة والمساهمون"
+        : cloud.preview
+          ? "← العودة إلى الاقتراحات"
+          : "← الشجرة والمشاركة",
+    );
+    text(
+      "#access-note",
+      "Adding a relative doesn’t grant access. Use Sharing & contributors to invite them.",
+      "إضافة قريب لا تمنحه صلاحية الوصول. لدعوته استخدم المشاركة والمساهمون.",
+    );
+    text(
+      "#tree-mode",
+      cloud.preview ? "> PENDING CHANGE" : "> PRIVATE TREE",
+      cloud.preview ? "تعديل قيد المراجعة" : "شجرة خاصة",
+    );
+    cloud.translateCount();
+  }
+  byId("start").dir = treeDirection();
+  byId("first").querySelector("label").firstChild.nodeValue = tr(
+    "First ancestor",
+    "اسم الجد",
+  );
+  text("#first button", "Start tree", "بدء الشجرة");
+  text("#first a", "Cancel", "إلغاء");
+  byId("boot-seq")
+    .querySelectorAll("div:not(#tree-mode)")
+    .forEach((el) => (el.hidden = language === "ar"));
+  byId("status-bar")
+    .querySelectorAll("span:not(#status-nodes)")
+    .forEach((el) => (el.hidden = language === "ar"));
+}
+function installLanguagePicker() {
+  const picker = byId("tree-language");
+  picker.hidden = false;
+  picker.value = language;
+  picker.onchange = () => {
+    setTreeLanguage(picker.value);
+    if (byId("node-panel").classList.contains("visible"))
+      showNodePanel(state.selectedNodeId);
+    renderSearchResults(byId("search-input").value, byId("search-results"));
+    render(false);
+    saveChart();
+  };
+}
+// Shared viewer regenerates the person panel on every selection.
+const basePanel = showNodePanel;
+showNodePanel = (id) => {
+  basePanel(id);
+  if (language !== "en") return;
+  const add = byId("btn-add-relative"),
+    del = byId("btn-delete-person"),
+    sub = byId("btn-expand-subtree");
+  const n = descendantCount(id);
+  add.textContent = add.disabled ? "End of branch" : "Add relative";
+  add.title = add.disabled ? "Cannot add relatives here" : "";
+  sub.textContent = n ? "Expand branch (" + n + ")" : "No branches";
+  sub.title = n ? "Expand descendants" : "No descendants";
+  del.textContent = del.disabled
+    ? id === familyData.root || id === state.loggedInUser
+      ? "Tree root"
+      : "Has children"
+    : "Delete ✕";
+  del.title = del.disabled
+    ? "Only childless relatives can be deleted"
+    : "Delete person";
+};

@@ -19,7 +19,7 @@ Existing installations with the earlier collaboration schema can run the SQL pri
 | Enable Google sign-in | Enabled in Supabase. Grove Family Trees uses an external Google web client and the approved support address. The original client secret was disabled and its replacement is stored in Supabase. |
 | Connect the interactive editor | Deployed. New signed-in trees open directly in the chart. Existing populated list trees keep their list editor. |
 | Save and reopen | Deployed. Owner edits and undo actions autosave. Revision checks reject stale saves. The chart preserves partnerships, children and generations. |
-| Verify sharing | Passed with two simulated accounts and local Postgres. A live test with two authorized Google accounts is still pending. |
+| Verify sharing | Passed on desktop and mobile with an owner, two contributors and a viewer using simulated accounts and local Postgres. A live test with two authorized Google accounts is still pending. |
 | Deploy | GitHub Pages serves Grove under `preview/`. Mobile and desktop checks passed on the live preview. |
 
 ## Google status and remaining verification
@@ -60,6 +60,8 @@ The original site's anonymous read and insert policies on `proposals` and `ops_l
 
 Both [schema.sql](grove/schema.sql) and [chart.sql](grove/chart.sql) have been applied. Do not rerun either on the shared database. The latter adds private chart documents and the authenticated grove_chart function. Anonymous chart requests returned HTTP 401.
 
+The four-account approval test compares rendered names, person IDs and parent links across all four sessions. It covers a second suggestion left pending, two approvals, mixed decisions, competing renames and four consecutive decisions without reopening the review page. It also advances the viewer’s browser clock to check the one-minute refresh. Local SQL requests run serially, so this checks interaction behavior, not database load or simultaneous transactions.
+
 From grove/ run `npm test`, `npm run test:auth` and `npm run test:sharing` with CHROME set to the Chromium executable. The sharing test uses the production bundle, simulated Google sessions and PGlite. It exercises owner saving, reload, invitation acceptance, viewer access and revocation. It does not use live accounts.
 
 GitHub Pages serves the committed preview directory. Copy the production build there when releasing. The preview shares the original site’s browser origin. A dedicated hostname, backup and recovery, account deletion and a privacy review remain outstanding before wider use.
@@ -80,7 +82,7 @@ The [family migration](grove/family.sql) was applied once on the shared project.
 4. The creator is the admin for that tree. [decisions.sql](grove/decisions.sql) is installed after mail.sql. Owners can use Undo immediately or open Recent decisions to reopen retained declines, including pre-migration declines. Undo approval requires a tracked approval that is still the latest chart change. It restores the exact preceding chart and reopens the suggestion in one transaction. Earlier untracked approvals have no automatic undo. Owner checks, decision IDs, revision checks, queue limits and duplicate checks apply. Reopening does not send a second submission email.
 5. Revocation clears that recipient’s pending suggestions and decision history. Approved edits remain. Copies start private with no review queue.
 
-The limits are 10 pending per contributor and 50 per tree. The feature applies to interactive trees. Older list trees support viewers only. Tests use local Postgres and two simulated Google accounts. Live verification with two different Google accounts is still pending.
+The limits are 10 pending per contributor and 50 per tree. The feature applies to interactive trees. Older list trees support viewers only. Tests use local Postgres and simulated Google accounts. Live verification with two different Google accounts is still pending.
 
 ## Multi-contributor review and recovery
 

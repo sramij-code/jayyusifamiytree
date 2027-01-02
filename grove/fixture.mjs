@@ -7,7 +7,7 @@ await db.exec(`create role anon;create role authenticated;create schema auth;
 create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);
 create table auth.identities(user_id uuid,provider text,identity_data jsonb);
 create function auth.uid() returns uuid language sql as $$ select current_setting('test.identity')::uuid $$;
-insert into auth.users values ('${uid(1)}','a@example.org',now()),('${uid(2)}','b@example.org',now()),('${uid(5)}','e@example.org',now()),('${uid(3)}','c@example.org',null),('${uid(4)}','d@example.org',now());
+insert into auth.users values ('${uid(1)}','a@example.org',now()),('${uid(2)}','b@example.org',now()),('${uid(5)}','e@example.org',now()),('${uid(6)}','f@example.org',now()),('${uid(3)}','c@example.org',null),('${uid(4)}','d@example.org',now());
 insert into auth.identities select id,'google',jsonb_build_object('email',email,'email_verified',true) from auth.users where id<>'${uid(4)}';`);
 await db.exec(readFileSync("schema.sql", "utf8"));
 await db.exec(readFileSync("chart.sql", "utf8"));

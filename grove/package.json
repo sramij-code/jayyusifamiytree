@@ -12,7 +12,7 @@
     "browser": "node browser.mjs",
     "build:production": "node build.mjs --production",
     "test:auth": "node auth-test.mjs",
-    "test:sharing": "npm run build:production && node sharing-test.mjs"
+    "test:sharing": "npm run build:production && node sharing-test.mjs && node approval-test.mjs"
   },
   "type": "module"
 }

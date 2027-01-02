@@ -93,6 +93,7 @@ let html = source
     '<div id="tree-mode">&gt; TEMPORARY PREVIEW</div>',
   )
   .replace("آل الجيوسي · JAYYOUSI FAMILY", "GROVE")
+  .replace(/<option value="father">.*?<\/option>/, "")
   .replace("<body>", '<body class="propose-mode">');
 html = html.replace(
   '<div id="canvas-controls">',
@@ -136,9 +137,13 @@ html[lang=ar] #sidebar-title {font:600 19px var(--arabic),system-ui;letter-spaci
 .language-control[hidden],#menu-error:empty {display:none}
 #menu-error {color:#a33;font:14px system-ui}
 .language-control select {font:600 14px system-ui;color:inherit;background:var(--sidebar-bg);border:1px solid currentColor;border-radius:12px;padding:5px 8px}
-#tree-language[hidden],#parents[hidden] {display:none}
+#tree-language[hidden],#add-parents[hidden],#parents[hidden] {display:none}
 #parents {background:#e0eee6;color:#154e41}
 #node-panel {max-width:calc(100vw - 20px);flex-wrap:wrap;justify-content:center}
+#add-parents {background:#154e41;color:white}
+#suggestion .parent-fields input[hidden],#suggestion .parent-fields select[hidden] {display:none}
+#suggestion .parent-fields input {margin-top:6px}
+#suggestion .parent-fields div {margin-top:10px}
 #suggestion .explain {font-size:14px;color:#476359}
 #suggest {background:#154e41;color:white}
 #suggestion {margin:auto;padding:22px;border:0;border-radius:18px;width:min(94vw,410px);color:#193c35;background:#fffefa;font:16px/1.5 system-ui;overflow-wrap:anywhere}

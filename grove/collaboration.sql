@@ -144,9 +144,10 @@ begin
  rev:=(info->>'revision')::int;
  select document into doc from grove.charts where tree_id=tid;
  if action='read' then
-  select coalesce(jsonb_agg(item||jsonb_build_object('created',s.created,'pair',s.pair_id,'previous',s.parent_move->>'previous','stale',
+  select coalesce(jsonb_agg(item||jsonb_build_object('created',s.created,'pair',s.pair_id,'additions',s.parent_move->'additions','previous',s.parent_move->>'previous','stale',
+   (s.kind='ancestry' and s.parent_move is distinct from grove.ancestor_plan(doc,s.target,s.parent_move->'additions')) or
    (s.kind='parents' and s.parent_move is distinct from grove.parent_move(doc,s.target,s.pair_id)) or
-   s.superseded or (doc->'people'->s.target) is distinct from s.original or
+   s.superseded or ((doc->'people'->s.target)-'generation') is distinct from (s.original-'generation') or
    (s.pair_id is not null and not exists(select from jsonb_array_elements(doc->'partnerships') p
     where p->>'id'=s.pair_id and p->'partners'=s.parents and
     (doc->'people'->(case when p#>>'{partners,0}'=s.target then p#>>'{partners,1}' else p#>>'{partners,0}' end)->>'name') is not distinct from s.other_name))

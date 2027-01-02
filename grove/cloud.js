@@ -1,5 +1,5 @@
 import { bindMenu, menuPreference } from "./preference.js";
-import { existing } from "./review.js";
+import { existing, similar } from "./review.js";
 import { db } from "./client.js";
 const tid = new URLSearchParams(location.search).get("tree");
 const proposal = new URLSearchParams(location.search).get("proposal");
@@ -113,6 +113,7 @@ if (tid) {
     preview: proposal !== null,
     translateCount: () => showCount(lastCount),
     existing,
+    similar,
     track(getTarget) {
       let last = null,
         next = 0,
@@ -244,23 +245,38 @@ if (tid) {
           );
           this.translateStatus = () => {
             const description =
-              item.kind === "parents"
+              item.kind === "ancestry"
                 ? item.target +
-                  tr(" · Parents ", " · الوالدان ") +
-                  item.other +
-                  " + " +
-                  item.name
-                : item.kind === "rename"
-                  ? item.target + " → " + item.name
-                  : item.name +
-                    " · " +
-                    tr(
-                      item.kind,
-                      { son: "ابن", daughter: "ابنة", wife: "زوجة" }[item.kind],
-                    ) +
-                    tr(" of ", " ") +
-                    item.target +
-                    (item.other ? tr(" and ", " و") + item.other : "");
+                  " · " +
+                  item.additions
+                    .map((x, i) =>
+                      x
+                        ? (i ? tr("Mother", "الأم") : tr("Father", "الأب")) +
+                          " · " +
+                          x.name
+                        : "",
+                    )
+                    .filter(Boolean)
+                    .join(" + ")
+                : item.kind === "parents"
+                  ? item.target +
+                    tr(" · Parents ", " · الوالدان ") +
+                    item.other +
+                    " + " +
+                    item.name
+                  : item.kind === "rename"
+                    ? item.target + " → " + item.name
+                    : item.name +
+                      " · " +
+                      tr(
+                        item.kind,
+                        { son: "ابن", daughter: "ابنة", wife: "زوجة" }[
+                          item.kind
+                        ],
+                      ) +
+                      tr(" of ", " ") +
+                      item.target +
+                      (item.other ? tr(" and ", " و") + item.other : "");
             message(
               tr("Pending · ", "قيد المراجعة · ") +
                 description +
@@ -275,6 +291,7 @@ if (tid) {
           });
           return;
         }
+        this.ancestry = data.ancestry === true;
         this.owner = data.owner;
         if (data.owner) {
           back.textContent = "← Sharing & contributors";

@@ -69,6 +69,21 @@ export function warnings(doc, items, x) {
     out.push(
       "Review additions to this person first. Renaming will invalidate them.",
     );
+  if (x.kind === "ancestry") {
+    if (others.some((y) => ["ancestry", "parents"].includes(y.kind)))
+      out.push(
+        "Competing parent changes. Approving one makes the others out of date.",
+      );
+    for (const part of x.additions)
+      if (
+        part &&
+        !part.id &&
+        doc &&
+        Object.values(doc.people).some((p) => similar(p.name, part.name))
+      )
+        out.push("Similar name already in this tree · " + part.name);
+    return out;
+  }
   if (x.kind === "parents") {
     const moves = others.filter((y) => y.kind === "parents");
     if (moves.some((y) => y.pair === x.pair))

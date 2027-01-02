@@ -8,11 +8,17 @@ Signed-in users can choose العربية or English in **My menu** in the libra
 
 Empty name fields start in the active menu language, then follow the direction of the typed name. Names and notes can use any script. The browser and operating system control the keyboard layout. Some server messages, history entries and the public landing page remain in English.
 
+## Adding earlier generations
+
+Select a person with an empty parent slot. The owner chooses **Add parents** and contributors choose **Suggest parents**. When only one slot is open, the action names the missing parent. Enter one or both names, or pick an existing person from the preceding generation. Leave a slot blank to skip it. The original home person keeps the same ID even when a new generation is added above them. The chart supports separate paternal and maternal branches. Adding both parents records a partnership.
+
+The temporary preview supports adding ancestors. For saved trees the controls appear when the database reports ancestry support. The four-account desktop and mobile tests use simulated sessions with local Postgres and cover both branches, concurrent proposals, previews, approval, ID reuse, undo and read-only access.
+
 ## Correcting a child's parents
 
 Adding a spouse leaves existing children’s parent links unchanged. In the interactive tree, select the child and use **Edit parents** as owner or **Suggest parents** as contributor. Choose an existing couple with the same father. Save or send for review. Repeat for each sibling. A proposal stays private to the contributor and owner until approval. Competing changes to the same parent link require fresh review.
 
-Existing installations with the earlier collaboration schema can run the SQL printed by `node grove/parent-upgrade.mjs` in Supabase once. Grove's hosted database has this upgrade. Fresh installations use the updated family and collaboration scripts.
+Existing installations with the collaboration schema can apply [the ancestor upgrade](grove/upgrades/ancestors.sql) once in Supabase. It was generated with `node grove/parent-upgrade.mjs`. Fresh installations use the updated chart, family and collaboration scripts.
 
 ## Five launch steps
 

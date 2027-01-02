@@ -131,3 +131,38 @@ async function account(i, entry = site) {
   return page;
 }
 export { account, browser, site };
+
+export async function sharedTree(document) {
+  await login(1);
+  const tree = await call("create", { name: "Approval checks" });
+  await db.query("select public.grove_chart($1,0,$2)", [
+    tree,
+    document ?? {
+      language: "en",
+      people: {
+        p1: { id: "p1", name: "Rami", gender: "male", generation: 0 },
+        p2: { id: "p2", name: "Heba", gender: "female", generation: 0 },
+      },
+      partnerships: [{ id: "pp1", partners: ["p1", "p2"], children: [] }],
+    },
+  ]);
+  let revision = 1;
+  for (const [id, email] of [
+    [2, "b@example.org"],
+    [5, "e@example.org"],
+    [6, "f@example.org"],
+  ]) {
+    await login(1);
+    await db.query("select public.grove_family('invite',$1)", [
+      {
+        tree,
+        revision: revision++,
+        email,
+        role: id === 6 ? "viewer" : "contributor",
+      },
+    ]);
+    await login(id);
+    await call("accept", { tree });
+  }
+  return tree;
+}

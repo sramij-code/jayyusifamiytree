@@ -8,7 +8,7 @@ create table grove.suggestions (
  foreign key(tree_id,email) references grove.access on delete cascade,
  created timestamptz not null default now(),
  status text not null default 'Pending' check(status in ('Pending','Approved','Declined')),
- kind text not null check(kind in ('rename','son','daughter','wife','parents')),
+ kind text not null check(kind in ('rename','son','daughter','wife','parents','ancestry')),
  label text not null check(length(label) between 1 and 100),
  note text not null check(length(note)<=300),
  target text not null,
@@ -36,6 +36,90 @@ returns jsonb language sql immutable set search_path='' as $$
   and src->'partners'<>dst->'partners' and dst#>>'{partners,1}' is not null
 $$;
 revoke all on function grove.parent_move(jsonb,text,text) from public,anon,authenticated;
+
+-- Normalize only the missing slots. A client can request a new name or
+-- reference an existing ID, but cannot choose IDs for newly created people.
+create or replace function grove.ancestor_plan(doc jsonb, target text, additions jsonb)
+returns jsonb language plpgsql stable set search_path='' as $$
+declare
+ src jsonb; part jsonb; normalized jsonb:='[null,null]'; g int; i int;
+ pid text; label text; sex text; other_id text; expected int:=0; father_id text; mother_id text;
+begin
+ g:=(doc->'people'->target->>'generation')::int;
+ if g is null or jsonb_typeof(additions) is distinct from 'array' then return null; end if;
+ if jsonb_array_length(additions)<>2 then return null; end if;
+ select value into src from jsonb_array_elements(doc->'partnerships') where (value->'children') ? target;
+ for i in 0..1 loop
+  part:=additions->i;
+  if part='null'::jsonb then continue; end if;
+  if jsonb_typeof(part)<>'object' or src->'partners'->>i is not null then return null; end if;
+  pid:=part->>'id';
+  sex:=case i when 0 then 'male' else 'female' end;
+  if pid is null then
+   if jsonb_typeof(part->'name') is distinct from 'string' then return null; end if;
+   label:=trim(part->>'name'); expected:=expected+1;
+  else
+   if (doc->'people'->pid->>'gender') is distinct from sex
+     or (doc->'people'->pid->>'generation')::int<>g-1 then return null; end if;
+   label:=doc->'people'->pid->>'name';
+  end if;
+  if length(label) not between 1 and 100 then return null; end if;
+  normalized:=jsonb_set(normalized,array[i::text],jsonb_build_object('id',pid,'name',label));
+ end loop;
+ if normalized='[null,null]'::jsonb or (select count(*) from jsonb_each(doc->'people'))+expected>1000 then return null; end if;
+ father_id:=coalesce(normalized#>>'{0,id}',src#>>'{partners,0}');
+ mother_id:=coalesce(normalized#>>'{1,id}',src#>>'{partners,1}');
+ -- Do not create a sibling partnership or make existing partners siblings.
+ if exists(select from jsonb_array_elements(doc->'partnerships') a
+    join jsonb_array_elements(doc->'partnerships') b on
+    (b->'partners') ?| array[a#>>'{partners,0}',a#>>'{partners,1}']
+    where (a->'children') ? father_id and (b->'children') ? mother_id)
+ or exists(select from jsonb_array_elements(doc->'partnerships') a
+    join jsonb_array_elements(doc->'partnerships') b on
+    (b->'children') ? (case when a#>>'{partners,0}'=target then a#>>'{partners,1}' else a#>>'{partners,0}' end)
+    where (a->'partners') ? target and (b->'partners') ?| array[father_id,mother_id])
+ then return null; end if;
+ other_id:=coalesce(src#>>'{partners,0}',src#>>'{partners,1}');
+ return jsonb_build_object('additions',normalized,'before',src->'partners','other',doc->'people'->other_id->>'name');
+end $$;
+revoke all on function grove.ancestor_plan(jsonb,text,jsonb) from public,anon,authenticated;
+
+create or replace function grove.add_ancestors(doc jsonb,target text,plan jsonb)
+returns jsonb language plpgsql volatile set search_path='' as $$
+declare
+ people jsonb:=doc->'people'; pairs jsonb:=doc->'partnerships';
+ parents jsonb:=coalesce(nullif(plan->'before','null'::jsonb),'[null,null]'::jsonb);
+ g int:=(people->target->>'generation')::int; i int; part jsonb; pid text; dst text;
+begin
+ if g=0 then
+  select jsonb_object_agg(key,jsonb_set(value,'{generation}',to_jsonb((value->>'generation')::int+1))) into people from jsonb_each(people);
+  g:=1;
+ end if;
+ for i in 0..1 loop
+  part:=plan->'additions'->i;
+  if part='null'::jsonb then continue; end if;
+  pid:=part->>'id';
+  if pid is null then
+   pid:='p'||replace(gen_random_uuid()::text,'-','');
+   people:=jsonb_set(people,array[pid],jsonb_build_object('id',pid,'name',part->>'name',
+    'gender',case i when 0 then 'male' else 'female' end,'generation',g-1));
+  end if;
+  parents:=jsonb_set(parents,array[i::text],to_jsonb(pid));
+ end loop;
+ select value->>'id' into dst from jsonb_array_elements(pairs) where value->'partners'=parents limit 1;
+ select coalesce(jsonb_agg(case
+  when (p->'children') ? target then jsonb_set(p,'{children}',(p->'children')-target)
+  when p->>'id'=dst then jsonb_set(p,'{children}',(p->'children')||to_jsonb(target))
+  else p end order by n),'[]') into pairs
+ from jsonb_array_elements(pairs) with ordinality as items(p,n)
+ where not ((p->'children') ? target and jsonb_array_length(p->'children')=1);
+ if dst is null then
+  pairs:=pairs||jsonb_build_array(jsonb_build_object('id','pp'||replace(gen_random_uuid()::text,'-',''),
+    'partners',parents,'children',jsonb_build_array(target)));
+ end if;
+ return doc||jsonb_build_object('people',people,'partnerships',pairs);
+end $$;
+revoke all on function grove.add_ancestors(jsonb,text,jsonb) from public,anon,authenticated;
 
 create or replace function public.grove_family(action text,payload jsonb)
 returns jsonb language plpgsql security definer set search_path='' as $$
@@ -79,7 +163,7 @@ begin
  end if;
  if action='open' then
   info:=public.grove_chart(tid);
-  return info || jsonb_build_object('contributor',exists(select from grove.access
+  return info || jsonb_build_object('ancestry',true,'contributor',exists(select from grove.access
     where tree_id=tid and viewer=me and contributor));
  end if;
  info:=public.grove_api('read',jsonb_build_object('tree',tid));
@@ -109,12 +193,16 @@ begin
   s.note:=trim(coalesce(payload->>'note',''));
   s.pair_id:=nullif(payload->>'pair','');
   s.original:=doc->'people'->s.target;
-  if s.kind='parents' then
+  if s.kind='ancestry' then
+   s.parent_move:=grove.ancestor_plan(doc,s.target,payload->'additions');
+   if s.parent_move is null or s.pair_id is not null then raise exception 'Choose missing parents from the preceding generation.'; end if;
+   s.label:=left(concat_ws(' + ',s.parent_move#>>'{additions,0,name}',s.parent_move#>>'{additions,1,name}'),100);
+  elsif s.kind='parents' then
    s.parent_move:=grove.parent_move(doc,s.target,s.pair_id);
    if s.parent_move is null then raise exception 'Choose an existing couple for this child.'; end if;
    s.label:=s.parent_move->>'mother';
   end if;
-  if s.kind is null or s.kind not in ('rename','son','daughter','wife','parents')
+  if s.kind is null or s.kind not in ('rename','son','daughter','wife','parents','ancestry')
     or s.label is null or length(s.label) not between 1 and 100 or length(s.note)>300
     or (s.kind='rename' and s.label=s.original->>'name') then raise exception 'Check the suggested change'; end if;
  elsif action in ('approve','decline','withdraw') then
@@ -134,8 +222,11 @@ begin
  else raise exception 'Unknown operation';
  end if;
  who:=doc->'people'->s.target;
- if who is null or who is distinct from s.original then raise exception 'Person changed. Request a new suggestion.'; end if;
- if s.kind='parents' then
+ if who is null or (who-'generation') is distinct from (s.original-'generation') then raise exception 'Person changed. Request a new suggestion.'; end if;
+ if s.kind='ancestry' then
+  if s.parent_move is null or s.parent_move is distinct from grove.ancestor_plan(doc,s.target,s.parent_move->'additions')
+   then raise exception 'Parents changed. Request a new suggestion.'; end if;
+ elsif s.kind='parents' then
   if s.parent_move is null or s.parent_move is distinct from grove.parent_move(doc,s.target,s.pair_id)
    then raise exception 'Parents changed. Request a new suggestion.'; end if;
   select value into pair from jsonb_array_elements(doc->'partnerships') where value->>'id'=s.pair_id;
@@ -162,7 +253,9 @@ begin
   return to_jsonb(tid);
  end if;
  -- Only owner approval reaches this point. Apply one operation to the latest chart.
- if s.kind='parents' then
+ if s.kind='ancestry' then
+  doc:=grove.add_ancestors(doc,s.target,s.parent_move);
+ elsif s.kind='parents' then
   select jsonb_set(doc,'{partnerships}',jsonb_agg(
    case p->>'id' when s.parent_move->>'from' then jsonb_set(p,'{children}',(p->'children')-s.target)
     when s.pair_id then jsonb_set(p,'{children}',(p->'children')||to_jsonb(s.target))

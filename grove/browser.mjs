@@ -54,6 +54,15 @@ try {
     await nodes.nth(1).waitFor();
     await click("Undo");
     await nodes.nth(1).waitFor({ state: "detached" });
+    await nodes.first().click();
+    await page.locator("#add-parents").click();
+    await page.locator("[name=father]").fill("نبيل");
+    await page.locator("[name=mother]").fill("سعاد");
+    await click("Save parents");
+    await nodes.nth(2).waitFor();
+    assert.equal(await page.evaluate(() => state.people.p1.generation), 1);
+    await click("Undo");
+    await nodes.nth(1).waitFor({ state: "detached" });
     await page.locator("#propose-bar a").click();
     await page.locator(".branches").waitFor();
     assert.equal(await page.locator('[data-act="demo"]').count(), 0);

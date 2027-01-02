@@ -11,7 +11,8 @@ function functions(file, marker) {
 export const upgrade = `begin;
 alter table grove.suggestions add column if not exists parent_move jsonb;
 alter table grove.suggestions drop constraint suggestions_kind_check;
-alter table grove.suggestions add constraint suggestions_kind_check check(kind in ('rename','son','daughter','wife','parents'));
+alter table grove.suggestions add constraint suggestions_kind_check check(kind in ('rename','son','daughter','wife','parents','ancestry'));
+${functions("chart.sql", "public.grove_chart")}
 ${functions("family.sql", "grove.parent_move")}
 ${functions("collaboration.sql", "public.grove_team")}
 commit;`;

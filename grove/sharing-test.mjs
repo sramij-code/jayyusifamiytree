@@ -38,6 +38,15 @@ try {
   await a.getByLabel("New tree name").fill("Cedar");
   await a.getByText("Create tree").click();
   await a.locator("#ancestor").fill("سامي");
+  const menu = a.getByRole("combobox", {
+    name: "Language / اللغة",
+    exact: true,
+  });
+  await menu.selectOption("en");
+  await a.getByText("Start tree", { exact: true }).waitFor();
+  await menu.selectOption("auto");
+  await a.getByText("بدء الشجرة", { exact: true }).waitFor();
+  assert.equal(await a.locator("#ancestor").inputValue(), "سامي");
   await a.locator("#first button").click();
   await a.locator("#sync").getByText("تم الحفظ").waitFor();
   await a.locator("#tree-language").selectOption("en");

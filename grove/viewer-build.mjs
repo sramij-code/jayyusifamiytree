@@ -133,6 +133,8 @@ html[lang=ar] #sync {direction:rtl;font-size:13px}
 html[lang=ar] #sidebar-title {font:600 19px var(--arabic),system-ui;letter-spacing:normal}
 #modal-name:dir(rtl) {direction:rtl}
 #modal-name:dir(ltr) {direction:ltr}
+#start .language-control {display:flex;justify-content:space-between;gap:16px;font-size:15px;margin-bottom:18px}
+#start input {max-width:100%;box-sizing:border-box}
 .language-control:not([hidden]) {display:inline-flex;align-items:center;gap:5px;font:600 12px system-ui}
 .language-control[hidden],#menu-error:empty {display:none}
 #menu-error {color:#a33;font:14px system-ui}

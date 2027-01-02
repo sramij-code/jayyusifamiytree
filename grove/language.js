@@ -17,6 +17,7 @@ function configureLanguage(value, preference) {
 }
 function refreshLanguage() {
   setTreeLanguage(personalMenu === "auto" ? treeDefault : personalMenu);
+  if (byId("start").open) return;
   if (byId("node-panel").classList.contains("visible"))
     showNodePanel(state.selectedNodeId);
   renderSearchResults(byId("search-input").value, byId("search-results"));
@@ -95,12 +96,18 @@ function setTreeLanguage(value) {
   text("#undo", "Undo", "تراجع");
   text("#retry", "Retry save", "إعادة محاولة الحفظ");
   text("#suggest", "Suggest change", "اقتراح تعديل");
-  if (cloud) {
+  text(
+    "#parents",
+    FTPropose.isOn() ? "Edit parents" : "Suggest parents",
+    FTPropose.isOn() ? "تعديل الوالدين" : "اقتراح تعديل الوالدين",
+  );
+  if (!cloud)
     text(
-      "#parents",
-      cloud.owner ? "Edit parents" : "Suggest parents",
-      cloud.owner ? "تعديل الوالدين" : "اقتراح تعديل الوالدين",
+      "#sync",
+      "Preview · Reload clears edits",
+      "معاينة مؤقتة · إعادة التحميل تمسح التعديلات",
     );
+  if (cloud) {
     text(
       "#library",
       cloud.owner
@@ -140,13 +147,30 @@ function setTreeLanguage(value) {
     .querySelectorAll("span:not(#status-nodes)")
     .forEach((el) => (el.hidden = language === "ar"));
 }
-function installLanguagePicker() {
+function installMenuLanguage() {
+  if (!cloud) {
+    const menu = byId("menu-language");
+    menu.querySelector('[value="auto"]').remove();
+    menu.parentElement.hidden = false;
+    menu.value = language;
+    menu.onchange = () => {
+      personalMenu = menu.value;
+      refreshLanguage();
+    };
+    const bar = byId("propose-bar");
+    new ResizeObserver(() => {
+      byId("app").style.paddingTop = bar.offsetHeight + "px";
+    }).observe(bar);
+    return;
+  }
   cloud.bindMenu((choice) => {
     personalMenu = choice;
     refreshLanguage();
     cloud.translateStatus();
   });
-  if (!cloud.owner) return;
+}
+function installTreeDefault() {
+  if (!cloud?.owner) return;
   const picker = byId("tree-language");
   picker.parentElement.hidden = false;
   picker.value = treeDefault;

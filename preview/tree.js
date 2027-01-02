@@ -107,7 +107,7 @@ function previewChange(item) {
 function start(sample, preview) {
   initState();
   if (FTPropose.isOn() || cloud.contributor) enableParentChanges();
-  if (cloud) installLanguagePicker();
+  installTreeDefault();
   if (sample) {
     state.visibleNodes = new Set(Object.keys(state.people));
     state.expandedNodes = new Set(state.visibleNodes);
@@ -172,6 +172,10 @@ function start(sample, preview) {
   }
 }
 function firstAncestor() {
+  // The modal makes the rest of the page inert. Keep the same picker available inside it.
+  const control = byId("menu-language").parentElement,
+    error = byId("menu-error");
+  byId("first").before(control, error);
   byId("start").showModal();
   byId("start").oncancel = () => location.replace("./index.html");
   byId("first").onsubmit = (e) => {
@@ -180,6 +184,7 @@ function firstAncestor() {
     if (!name) return;
     person("p1", name, 0);
     byId("start").close();
+    byId("tree-language").parentElement.before(control, error);
     start(false);
     saveChart();
   };
@@ -190,6 +195,7 @@ if (cloud) {
   cloud.open((documentData, owner, suggestion) => {
     if (owner) document.body.classList.add("propose-mode");
     byId("undo").hidden = !owner;
+    installMenuLanguage();
     if (documentData) {
       familyData.people = documentData.people;
       familyData.partnerships = documentData.partnerships;
@@ -225,9 +231,11 @@ if (cloud) {
   });
 } else if (location.search === "?new") {
   setTreeLanguage("en");
+  installMenuLanguage();
   firstAncestor();
 } else {
   setTreeLanguage("en");
+  installMenuLanguage();
   person("p1", "يوسف", 0);
   person("p2", "ليلى", 0, "female");
   person("p3", "عمر", 1);

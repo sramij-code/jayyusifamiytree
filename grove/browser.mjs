@@ -47,7 +47,19 @@ try {
       .getByRole("button", { name: /Build a free tree|Try without saving/ })
       .click();
     await page.locator("#ancestor").fill("جد");
-    await click("Start tree");
+    const language = page.getByRole("combobox", {
+      name: "Language / اللغة",
+      exact: true,
+    });
+    await language.selectOption("ar");
+    assert.equal(await page.locator("#ancestor").inputValue(), "جد");
+    await click("بدء الشجرة");
+    assert.equal(await language.inputValue(), "ar");
+    await page.locator("#btn-add-relative").getByText("إضافة قريب").waitFor();
+    await language.selectOption("en");
+    await page
+      .getByRole("button", { name: "Add relative", exact: true })
+      .waitFor();
     await page.locator("#btn-add-relative").click();
     await page.locator("#modal-name").fill("ابن");
     await page.locator("#btn-save-relative").click();
